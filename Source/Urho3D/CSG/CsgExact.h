@@ -422,12 +422,6 @@ public:
     /// Exact n . (to - from).
     static CsgExactVolume Dot(const CsgNormal& n, const CsgGridPoint& from, const CsgGridPoint& to);
 
-    /// Whether the edge (e0, e1) crosses the interior of the triangle (t0, t1, t2) of the other operand.
-    /// The output e1Above tells whether e1 lies on the side to which the triangle normal points.
-    /// A degenerate triangle is never crossed.
-    static bool Crosses(const CsgGridPoint& e0, const CsgGridPoint& e1, const CsgGridPoint& t0, const CsgGridPoint& t1,
-        const CsgGridPoint& t2, double faceExtent, bool edgeInSecond, bool& e1Above);
-
     /// Whether the line through an edge that crosses the plane of a triangle passes inside that triangle.
     static bool PassesInside(const CsgGridPoint& e0, const CsgGridPoint& e1, const CsgGridPoint& t0,
         const CsgGridPoint& t1, const CsgGridPoint& t2, bool edgeInSecond);
@@ -435,16 +429,9 @@ public:
     /// Exact -v.
     static CsgExactVolume Negate(const CsgExactVolume& v);
 
-    /// Round the point x = low + (high - low) * numerator / denominator to the grid.
+    /// Round the crossing of the edge (low, high) with a plane to the grid.
+    /// Each axis rounds the point x = low + (high - low) * numerator / denominator.
     /// The result is floor(x + 1/2): a tie goes toward plus infinity.
-    /// The denominator must not be zero. The sign of the denominator is free.
-    /// The fraction numerator / denominator must be in the range 0 to 1, so that x lies between low and high.
-    /// The magnitudes of the numerator and the denominator must be below 2^CsgExactVolumeBits.
-    /// Both must be compressed expansions, as Dot returns them.
-    static CsgGridInt RoundOnEdge(
-        CsgGridInt low, CsgGridInt high, const CsgExactVolume& numerator, const CsgExactVolume& denominator);
-
-    /// Round the crossing of the edge (low, high) with a plane to the grid. Each axis follows RoundOnEdge.
     /// With the plane normal n and a point t0 of the plane, the numerator is n . (low - t0) = lowVolume.
     /// The denominator is n . (low - high) = difference. Both come from Dot, as in the crossing data.
     static CsgGridPoint RoundCrossing(const CsgGridPoint& low, const CsgGridPoint& high,

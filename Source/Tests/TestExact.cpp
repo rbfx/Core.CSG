@@ -94,6 +94,37 @@ bool ReferenceCrosses(const CsgGridPoint& e0, const CsgGridPoint& e1, const CsgG
     return ReferencePassesInside(e0, e1, t0, t1, t2, edgeInSecond);
 }
 
+/// Crosses from the used functions OrientPlane and PassesInside.
+bool LibraryCrosses(const CsgGridPoint& e0, const CsgGridPoint& e1, const CsgGridPoint& t0, const CsgGridPoint& t1,
+    const CsgGridPoint& t2, double faceExtent, bool edgeInSecond, bool& e1Above)
+{
+    const int sidesMask = edgeInSecond ? 0b1000 : 0b0111;
+    const int s0 = CsgExact::OrientPlane(t0, t1, t2, e0, sidesMask, faceExtent);
+    const int s1 = CsgExact::OrientPlane(t0, t1, t2, e1, sidesMask, faceExtent);
+    e1Above = s1 > 0;
+    if (s0 == 0 || s1 == 0 || s0 == s1)
+        return false;
+    return CsgExact::PassesInside(e0, e1, t0, t1, t2, edgeInSecond);
+}
+
+/// Round on the x axis with RoundCrossing. The edge runs from (low, 0, 0) to (high, 0, 0).
+CsgGridInt RoundOnAxis(CsgGridInt low, CsgGridInt high, const CsgExactVolume& numerator, const CsgExactVolume& denominator)
+{
+    CsgGridPoint a{};
+    CsgGridPoint b{};
+    a.x_ = low;
+    b.x_ = high;
+    return CsgExact::RoundCrossing(a, b, numerator, denominator).x_;
+}
+
+/// Read one lane of a vector.
+float Lane(const CsgFloat4& value, int index)
+{
+    float lanes[4];
+    value.Store(lanes);
+    return lanes[index];
+}
+
 } // namespace
 
 TEST_CASE("Portable 128 bit product matches the compiler type", "[exact]")
@@ -579,7 +610,7 @@ TEST_CASE("Crosses and PassesInside match the int128 oracle", "[exact]")
                 bool above = false;
                 bool expectedAbove = false;
                 const bool expected = ReferenceCrosses(e0, e1, t0, t1, t2, edgeInSecond, expectedAbove);
-                REQUIRE(CsgExact::Crosses(e0, e1, t0, t1, t2, 0.0, edgeInSecond, above) == expected);
+                REQUIRE(LibraryCrosses(e0, e1, t0, t1, t2, 0.0, edgeInSecond, above) == expected);
                 REQUIRE(above == expectedAbove);
                 REQUIRE(CsgExact::PassesInside(e0, e1, t0, t1, t2, edgeInSecond)
                     == ReferencePassesInside(e0, e1, t0, t1, t2, edgeInSecond));
@@ -1073,7 +1104,7 @@ TEST_CASE("Exact filter", "[exact]")
         const CsgFloat4 wz = CsgFloat4::Splat(static_cast<float>(d.z_ - a.z_));
         CsgFloat4 result;
         const int decided = CsgInternal::Filter(ux, uy, uz, vx, vy, vz, wx, wy, wz, CsgExact::Extent(a), result);
-        det = result.Get(0);
+        det = Lane(result, 0);
         return decided;
     };
 
@@ -1168,9 +1199,9 @@ TEST_CASE("Exact filter", "[exact]")
         CsgFloat4 det;
         const int decided = CsgInternal::Filter(ux, zero, zero, zero, one, zero, zero, zero, one, 0.0, det);
         REQUIRE(decided == 0b011);
-        REQUIRE(det.Get(0) == 1.0f);
-        REQUIRE(det.Get(1) == -1.0f);
-        REQUIRE(det.Get(2) == 0.0f);
+        REQUIRE(Lane(det, 0) == 1.0f);
+        REQUIRE(Lane(det, 1) == -1.0f);
+        REQUIRE(Lane(det, 2) == 0.0f);
     }
 }
 
@@ -1249,7 +1280,7 @@ TEST_CASE("Filter and Orient decide the sign of near coplanar points with large 
         {
             ++decidedCount;
             REQUIRE(oracle != 0);
-            REQUIRE((det.Get(0) > 0.0f ? 1 : -1) == oracle);
+            REQUIRE((Lane(det, 0) > 0.0f ? 1 : -1) == oracle);
         }
         else
         {
@@ -1296,7 +1327,7 @@ TEST_CASE("Simd float vector", "[exact]")
     // Lane 3 compares with NaN and gives a clear bit.
     REQUIRE(CsgFloat4::GreaterThanMask(a, b) == 0b0101);
     REQUIRE(CsgFloat4::GreaterThanMask(b, a) == 0b0010);
-    REQUIRE(a.Get(2) == 3.0f);
+    REQUIRE(Lane(a, 2) == 3.0f);
 }
 
 TEST_CASE("Grid point snapping", "[exact]")
@@ -1352,10 +1383,10 @@ TEST_CASE("Exact crossing tests", "[exact]")
         const CsgGridPoint e0 = P(Unit, Unit, -Unit);
         const CsgGridPoint e1 = P(Unit, Unit, Unit);
         bool above = false;
-        REQUIRE(CsgExact::Crosses(e0, e1, t0, t1, t2, 0.0, false, above));
+        REQUIRE(LibraryCrosses(e0, e1, t0, t1, t2, 0.0, false, above));
         REQUIRE(above);
-        REQUIRE(CsgExact::Crosses(e0, e1, t0, t1, t2, 0.0, true, above));
-        REQUIRE(CsgExact::Crosses(e1, e0, t0, t1, t2, 0.0, false, above));
+        REQUIRE(LibraryCrosses(e0, e1, t0, t1, t2, 0.0, true, above));
+        REQUIRE(LibraryCrosses(e1, e0, t0, t1, t2, 0.0, false, above));
         REQUIRE_FALSE(above);
         REQUIRE(CsgExact::PassesInside(e0, e1, t0, t1, t2, false));
         // The orientation of the triangle does not matter for the inside test.
@@ -1365,8 +1396,8 @@ TEST_CASE("Exact crossing tests", "[exact]")
     SECTION("An edge beside the triangle or short of the plane")
     {
         bool above = false;
-        REQUIRE_FALSE(CsgExact::Crosses(P(3 * Unit, 3 * Unit, -Unit), P(3 * Unit, 3 * Unit, Unit), t0, t1, t2, 0.0, false, above));
-        REQUIRE_FALSE(CsgExact::Crosses(P(Unit, Unit, Unit), P(Unit, Unit, 2 * Unit), t0, t1, t2, 0.0, false, above));
+        REQUIRE_FALSE(LibraryCrosses(P(3 * Unit, 3 * Unit, -Unit), P(3 * Unit, 3 * Unit, Unit), t0, t1, t2, 0.0, false, above));
+        REQUIRE_FALSE(LibraryCrosses(P(Unit, Unit, Unit), P(Unit, Unit, 2 * Unit), t0, t1, t2, 0.0, false, above));
         REQUIRE(above);
         REQUIRE_FALSE(CsgExact::PassesInside(P(3 * Unit, 3 * Unit, -Unit), P(3 * Unit, 3 * Unit, Unit), t0, t1, t2, false));
     }
@@ -1380,7 +1411,7 @@ TEST_CASE("Exact crossing tests", "[exact]")
         {
             bool aboveA = false;
             bool aboveB = false;
-            REQUIRE(CsgExact::Crosses(e0, e1, t0, t1, t2, 0.0, edgeInSecond, aboveA)
+            REQUIRE(LibraryCrosses(e0, e1, t0, t1, t2, 0.0, edgeInSecond, aboveA)
                 == ReferenceCrosses(e0, e1, t0, t1, t2, edgeInSecond, aboveB));
             REQUIRE(aboveA == aboveB);
         }
@@ -1515,10 +1546,10 @@ void TieFraction(std::mt19937_64& random, EdgeCase& edge)
 
 } // namespace
 
-TEST_CASE("RoundOnEdge on simple edges", "[exact]")
+TEST_CASE("RoundCrossing on an axis on simple edges", "[exact]")
 {
     const auto round = [](CsgGridInt low, CsgGridInt high, int64_t n, int64_t d)
-    { return CsgExact::RoundOnEdge(low, high, MakeVolume(MakeInt128(n)), MakeVolume(MakeInt128(d))); };
+    { return RoundOnAxis(low, high, MakeVolume(MakeInt128(n)), MakeVolume(MakeInt128(d))); };
 
     // x = 0 + 10 * 1/2 = 5. The sign of the denominator does not matter.
     REQUIRE(round(0, 10, 1, 2) == 5);
@@ -1563,7 +1594,7 @@ TEST_CASE("Negate flips the sign of a volume", "[exact]")
     }
 }
 
-TEST_CASE("RoundOnEdge matches the integer references", "[exact][stress]")
+TEST_CASE("RoundCrossing on an axis matches the integer references", "[exact][stress]")
 {
     std::mt19937_64 random(2024);
     int tieCount = 0;
@@ -1592,7 +1623,7 @@ TEST_CASE("RoundOnEdge matches the integer references", "[exact][stress]")
             continue;
 
         const int64_t expected = ReferenceRound(edge.low_, edge.high_, edge.n_, edge.d_);
-        const CsgGridInt actual = CsgExact::RoundOnEdge(static_cast<CsgGridInt>(edge.low_),
+        const CsgGridInt actual = RoundOnAxis(static_cast<CsgGridInt>(edge.low_),
             static_cast<CsgGridInt>(edge.high_), MakeVolume(edge.n_), MakeVolume(edge.d_));
         REQUIRE(actual == expected);
         tieCount += tie ? 1 : 0;
@@ -1600,7 +1631,7 @@ TEST_CASE("RoundOnEdge matches the integer references", "[exact][stress]")
     REQUIRE(tieCount > 5000);
 }
 
-TEST_CASE("RoundOnEdge matches the floor division of small numbers", "[exact]")
+TEST_CASE("RoundCrossing on an axis matches the floor division of small numbers", "[exact]")
 {
     std::mt19937_64 random(99);
     for (int i = 0; i < 20000; ++i)
@@ -1614,7 +1645,7 @@ TEST_CASE("RoundOnEdge matches the floor division of small numbers", "[exact]")
         const bool negate = (random() & 1) != 0;
         const int64_t sn = negate ? -n : n;
         const int64_t sd = negate ? -d : d;
-        REQUIRE(CsgExact::RoundOnEdge(static_cast<CsgGridInt>(low), static_cast<CsgGridInt>(high),
+        REQUIRE(RoundOnAxis(static_cast<CsgGridInt>(low), static_cast<CsgGridInt>(high),
                     MakeVolume(MakeInt128(sn)), MakeVolume(MakeInt128(sd)))
             == expected);
     }

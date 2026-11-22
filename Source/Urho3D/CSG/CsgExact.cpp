@@ -499,18 +499,6 @@ CsgExactVolume CsgExact::Volume(
     return Dot(Normal(a, b, c), a, d);
 }
 
-bool CsgExact::Crosses(const CsgGridPoint& e0, const CsgGridPoint& e1, const CsgGridPoint& t0, const CsgGridPoint& t1,
-    const CsgGridPoint& t2, double faceExtent, bool edgeInSecond, bool& e1Above)
-{
-    const int sidesMask = edgeInSecond ? 0b1000 : 0b0111;
-    const int s0 = OrientPlane(t0, t1, t2, e0, sidesMask, faceExtent);
-    const int s1 = OrientPlane(t0, t1, t2, e1, sidesMask, faceExtent);
-    e1Above = s1 > 0;
-    if (s0 == 0 || s1 == 0 || s0 == s1)
-        return false;
-    return PassesInside(e0, e1, t0, t1, t2, edgeInSecond);
-}
-
 bool CsgExact::PassesInside(const CsgGridPoint& e0, const CsgGridPoint& e1, const CsgGridPoint& t0,
     const CsgGridPoint& t1, const CsgGridPoint& t2, bool edgeInSecond)
 {
@@ -547,20 +535,6 @@ CsgExactVolume CsgExact::Negate(const CsgExactVolume& v)
     for (int i = 0; i < v.count_; ++i)
         result.terms_[i] = -v.terms_[i];
     return result;
-}
-
-CsgGridInt CsgExact::RoundOnEdge(
-    CsgGridInt low, CsgGridInt high, const CsgExactVolume& numerator, const CsgExactVolume& denominator)
-{
-    const int denominatorSign = denominator.Sign();
-    URHO3D_ASSERT(denominatorSign != 0);
-    if (denominatorSign < 0)
-    {
-        const CsgExactVolume n = Negate(numerator);
-        const CsgExactVolume d = Negate(denominator);
-        return RoundWithEstimate(low, high, n.Approximate() / d.Approximate(), n, d);
-    }
-    return RoundWithEstimate(low, high, numerator.Approximate() / denominator.Approximate(), numerator, denominator);
 }
 
 CsgGridPoint CsgExact::RoundCrossing(const CsgGridPoint& low, const CsgGridPoint& high, const CsgExactVolume& lowVolume,

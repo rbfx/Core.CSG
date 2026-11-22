@@ -73,14 +73,6 @@ public:
 #endif
     }
 
-    /// Return one lane. The index must be in the range from 0 to 3.
-    float Get(int index) const
-    {
-        float lanes[4];
-        Store(lanes);
-        return lanes[index];
-    }
-
     friend CsgFloat4 operator+(const CsgFloat4& a, const CsgFloat4& b)
     {
         CsgFloat4 r;
