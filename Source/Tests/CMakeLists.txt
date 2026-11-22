@@ -57,7 +57,7 @@ option (RBFX_CSG_REQUIRE_CORE_DATA "Fail the preset test if a CoreData model is 
 if (RBFX_CSG_REQUIRE_CORE_DATA)
     target_compile_definitions (${TARGET_NAME} PRIVATE CSG_REQUIRE_CORE_DATA=1)
 endif ()
-target_compile_options (${TARGET_NAME} PRIVATE ${CSG_STRICT_FP_OPTIONS})
+target_compile_options (${TARGET_NAME} PRIVATE ${CSG_STRICT_FP_OPTIONS} ${CSG_WARNING_OPTIONS})
 if (CSG_EXACT_USE_DOUBLE)
     target_compile_definitions (${TARGET_NAME} PRIVATE CSG_EXACT_USE_DOUBLE=1)
 endif ()

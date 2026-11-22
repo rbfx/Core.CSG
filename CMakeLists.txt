@@ -36,6 +36,11 @@ set (CSG_STRICT_FP_OPTIONS
     "$<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-fno-fast-math>"
     "$<$<CXX_COMPILER_ID:MSVC>:/fp:strict>"
 )
+# Warnings for the CSG targets only. No -Werror.
+set (CSG_WARNING_OPTIONS
+    "$<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall;-Wextra>"
+    "$<$<CXX_COMPILER_ID:MSVC>:/W4>"
+)
 
 # CSG plugin.
 add_subdirectory(Source/Urho3D/CSG)
