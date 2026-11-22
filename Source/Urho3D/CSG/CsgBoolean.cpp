@@ -675,23 +675,18 @@ void BuildKeptSet(const Corefinement& core, CsgOperation operation, CsgBooleanSc
 /// Return true if the second loop visits the vertices of the first loop in the opposite direction.
 bool IsReverse(const int* x, const int* y, int n)
 {
-    int start = -1;
-    for (int i = 0; i < n; ++i)
+    // A repeated id in the loop gives more than one start.
+    for (int start = 0; start < n; ++start)
     {
-        if (y[i] == x[0])
-        {
-            start = i;
-            break;
-        }
+        if (y[start] != x[0])
+            continue;
+        bool match = true;
+        for (int k = 1; k < n && match; ++k)
+            match = y[(start - k + n) % n] == x[k];
+        if (match)
+            return true;
     }
-    if (start < 0)
-        return false;
-    for (int k = 0; k < n; ++k)
-    {
-        if (y[(start - k + n) % n] != x[k])
-            return false;
-    }
-    return true;
+    return false;
 }
 
 /// A corner of a cleaned loop. An original corner has the index of its polygon vertex in from_, and to_ is -1.
