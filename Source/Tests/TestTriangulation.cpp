@@ -1357,3 +1357,22 @@ TEST_CASE("Triangulated face with a hole that touches a cell edge at one corner 
         CHECK(backArea == Catch::Approx(62.5 - octagonArea).margin(1e-4));
     }
 }
+
+TEST_CASE("Polygon with collinear first vertices has a valid plane and area", "[triangulate]")
+{
+    ea::vector<ModelVertex> vertices;
+    for (const Vector3& position : {Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(2, 0, 0), Vector3(2, 1, 0), Vector3(0, 1, 0)})
+    {
+        ModelVertex vertex;
+        vertex.SetPosition(position);
+        vertices.push_back(vertex);
+    }
+    const CsgPolygon polygon(ea::move(vertices), 0);
+    CHECK(polygon.plane_.normal_.Equals(Vector3(0, 0, 1)));
+    ea::vector<unsigned> indices;
+    REQUIRE(CsgTriangulatePolygon(polygon, indices));
+    double area = 0.0;
+    for (size_t i = 0; i + 2 < indices.size(); i += 3)
+        area += SignedArea(polygon, indices[i], indices[i + 1], indices[i + 2]);
+    CHECK(area == Catch::Approx(2.0));
+}

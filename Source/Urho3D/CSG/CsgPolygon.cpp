@@ -32,7 +32,17 @@ CsgPolygon::CsgPolygon(ea::vector<ModelVertex>&& verts, unsigned sharedKey, unsi
     , source_(source)
 {
     if (vertices_.size() >= 3)
-        plane_ = Plane(vertices_[0].GetPosition(), vertices_[1].GetPosition(), vertices_[2].GetPosition());
+    {
+        // The Newell normal uses all vertices. It stays valid when the first vertices are collinear.
+        Vector3 normal;
+        for (unsigned i = 0; i < vertices_.size(); ++i)
+        {
+            const Vector3 a = vertices_[i].GetPosition();
+            const Vector3 b = vertices_[(i + 1) % vertices_.size()].GetPosition();
+            normal += a.CrossProduct(b);
+        }
+        plane_ = Plane(normal, vertices_[0].GetPosition());
+    }
 }
 
 CsgPolygon::CsgPolygon(CsgPolygon&&) = default;
