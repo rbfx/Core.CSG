@@ -4,9 +4,8 @@
 
 set (TARGET_NAME "Plugin.CSG")
 
-set (SOURCE_FILES
-    _Plugin.cpp
-    _Plugin.h
+# The CSG sources without the plugin entry point. The tests reuse this list.
+set (CSG_CPP_FILES
     Csg.cpp
     CsgBoxBrush.cpp
     CsgBrush.cpp
@@ -25,18 +24,26 @@ set (SOURCE_FILES
     CsgSphereBrush.cpp
     CsgCylinderBrush.cpp
     CsgTriangulation.cpp
+    CsgRingBrush.cpp
+    CsgWedgeBrush.cpp
+    CsgStairsBrush.cpp
+    CsgArchBrush.cpp
+)
+set (CSG_SOURCE_FILES ${CSG_CPP_FILES})
+list (TRANSFORM CSG_SOURCE_FILES PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
+set (CSG_SOURCE_FILES ${CSG_SOURCE_FILES} PARENT_SCOPE)
+
+set (SOURCE_FILES
+    _Plugin.cpp
+    _Plugin.h
     Csg.h
     CsgBoolean.h
     CsgBoxBrush.h
     CsgSphereBrush.h
     CsgCylinderBrush.h
-    CsgRingBrush.cpp
     CsgRingBrush.h
-    CsgWedgeBrush.cpp
     CsgWedgeBrush.h
-    CsgStairsBrush.cpp
     CsgStairsBrush.h
-    CsgArchBrush.cpp
     CsgArchBrush.h
     CsgBrush.h
     CsgPolygon.h
@@ -57,6 +64,7 @@ set (SOURCE_FILES
     CsgShapes.h
     CsgSimd.h
     CsgTriangulation.h
+    ${CSG_CPP_FILES}
 )
 
 add_plugin (${TARGET_NAME} "${SOURCE_FILES}")

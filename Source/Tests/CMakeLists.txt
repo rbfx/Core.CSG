@@ -34,31 +34,7 @@ set (SOURCE_FILES
 
 # The tests compile the needed CSG sources directly. They do not link Plugin.CSG.
 # This keeps the tests independent from the plugin entry point and from the plugin loader.
-set (CSG_DIR ${RbfxCsg_SOURCE_DIR}/Source/Urho3D/CSG)
-set (CSG_SOURCE_FILES
-    ${CSG_DIR}/Csg.cpp
-    ${CSG_DIR}/CsgBoxBrush.cpp
-    ${CSG_DIR}/CsgSphereBrush.cpp
-    ${CSG_DIR}/CsgCylinderBrush.cpp
-    ${CSG_DIR}/CsgRingBrush.cpp
-    ${CSG_DIR}/CsgWedgeBrush.cpp
-    ${CSG_DIR}/CsgStairsBrush.cpp
-    ${CSG_DIR}/CsgArchBrush.cpp
-    ${CSG_DIR}/CsgBrush.cpp
-    ${CSG_DIR}/CsgComponent.cpp
-    ${CSG_DIR}/CsgProceduralBrush.cpp
-    ${CSG_DIR}/CsgRoot.cpp
-    ${CSG_DIR}/CsgShapes.cpp
-    ${CSG_DIR}/CsgBoolean.cpp
-    ${CSG_DIR}/CsgCommon.cpp
-    ${CSG_DIR}/CsgCorefine.cpp
-    ${CSG_DIR}/CsgExact.cpp
-    ${CSG_DIR}/CsgExpansion.cpp
-    ${CSG_DIR}/CsgFaceBvh.cpp
-    ${CSG_DIR}/CsgPolygon.cpp
-    ${CSG_DIR}/CsgSolid.cpp
-    ${CSG_DIR}/CsgTriangulation.cpp
-)
+# CSG_SOURCE_FILES comes from Source/Urho3D/CSG/CMakeLists.txt.
 
 # The editor scene functions use reflection only. The tests compile them directly.
 set (CSG_EDITOR_SOURCE_FILES
