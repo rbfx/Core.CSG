@@ -44,15 +44,6 @@ double Determinant(double ux, double uy, double uz, double vx, double vy, double
     return ux * (vy * wz - vz * wy) + uy * (vz * wx - vx * wz) + uz * (vx * wy - vy * wx);
 }
 
-/// Approximate value of an expansion. The terms are nonoverlapping and grow in magnitude.
-double Approximate(int count, const CsgReal* terms)
-{
-    double sum = 0.0;
-    for (int i = 0; i < count; ++i)
-        sum += static_cast<double>(terms[i]);
-    return sum;
-}
-
 /// Add a minor multiplied by the weight -1 or 1 to an accumulator with at most 12 terms.
 void AddWeighted(CsgReal* accumulator, int& count, const CsgExactMinor& minor, int weight)
 {
@@ -310,28 +301,7 @@ int CsgExact::OrientThick(const CsgGridPoint& a, const CsgGridPoint& b, const Cs
         if (std::abs(det) > permanent * FilterBound)
             return SignOfFloat(det);
 
-        const CsgReal rux = static_cast<CsgReal>(ux), ruy = static_cast<CsgReal>(uy), ruz = static_cast<CsgReal>(uz);
-        const CsgReal rvx = static_cast<CsgReal>(vx), rvy = static_cast<CsgReal>(vy), rvz = static_cast<CsgReal>(vz);
-        const CsgReal rwx = static_cast<CsgReal>(wx), rwy = static_cast<CsgReal>(wy), rwz = static_cast<CsgReal>(wz);
-
-        // Each minor has at most 4 terms. Each scaled minor has at most 8 terms. The sums have 16 and 24 terms.
-        const CsgExactMinor minors[3] = {
-            MinorExact(rvy, rwz, rvz, rwy), MinorExact(rvz, rwx, rvx, rwz), MinorExact(rvx, rwy, rvy, rwx)};
-        const CsgReal scales[3] = {rux, ruy, ruz};
-        CsgReal scaled[3][8];
-        int scaledCount[3];
-        for (int i = 0; i < 3; ++i)
-        {
-            scaledCount[i] = CsgScaleExpansion(minors[i].count_, minors[i].terms_, scales[i], scaled[i]);
-            scaledCount[i] = CsgCompress(scaledCount[i], scaled[i]);
-        }
-        CsgReal partial[16];
-        int partialCount = CsgExpansionSum(scaledCount[0], scaled[0], scaledCount[1], scaled[1], partial);
-        partialCount = CsgCompress(partialCount, partial);
-        CsgReal total[24];
-        int totalCount = CsgExpansionSum(partialCount, partial, scaledCount[2], scaled[2], total);
-        totalCount = CsgCompress(totalCount, total);
-        const int exactSign = CsgExpansionSign(totalCount, total);
+        const int exactSign = Volume(a, b, c, d).Sign();
         if (exactSign != 0)
             return exactSign;
         if (!mixed)
@@ -365,7 +335,7 @@ int CsgExact::OrientThick(const CsgGridPoint& a, const CsgGridPoint& b, const Cs
     {
         if (flat)
         {
-            const double value = Approximate(gradientCount[k], gradient[k]);
+            const double value = CsgExpansionApproximate(gradientCount[k], gradient[k]);
             if (std::abs(value) > limit)
                 return value > 0.0 ? 1 : -1;
             continue;
@@ -659,12 +629,6 @@ void CsgExact::CrossingCell(const CsgGridPoint& low, const CsgGridPoint& high, c
 namespace
 {
 
-/// Sign of a compressed expansion of a difference or a sum.
-int ExpansionSign(const CsgExactMinor& value)
-{
-    return CsgExpansionSign(value.count_, value.terms_);
-}
-
 CsgReal ToReal(CsgGridInt value)
 {
     // A difference has an absolute value below 2^(CsgGridBits + 1). CsgReal holds it exactly.
@@ -675,13 +639,13 @@ CsgReal ToReal(CsgGridInt value)
 
 int CsgExact::Cross2Exact(const CsgGridPoint2& d0, const CsgGridPoint2& d1)
 {
-    return ExpansionSign(MinorExact(ToReal(d0.u_), ToReal(d1.v_), ToReal(d0.v_), ToReal(d1.u_)));
+    return MinorExact(ToReal(d0.u_), ToReal(d1.v_), ToReal(d0.v_), ToReal(d1.u_)).Sign();
 }
 
 int CsgExact::Dot2Exact(const CsgGridPoint2& d0, const CsgGridPoint2& d1)
 {
     // a * c + b * d = a * c - (-b) * d. The negation is exact.
-    return ExpansionSign(MinorExact(ToReal(d0.u_), ToReal(d1.u_), -ToReal(d0.v_), ToReal(d1.v_)));
+    return MinorExact(ToReal(d0.u_), ToReal(d1.u_), -ToReal(d0.v_), ToReal(d1.v_)).Sign();
 }
 
 int CsgExact::SquaredDistanceCompareExact(const CsgGridPoint2& d0, const CsgGridPoint2& d1)
