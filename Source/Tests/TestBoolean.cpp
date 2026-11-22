@@ -189,6 +189,57 @@ TEST_CASE("Boolean of overlapping boxes gives the expected volumes", "[boolean]"
     CHECK(Volume(Run(b, a, CsgOperation::Intersection)) == Catch::Approx(4.0).margin(VOLUME_TOLERANCE));
 }
 
+TEST_CASE("Disjoint bounds: difference returns the first solid itself", "[boolean][bounds]")
+{
+    const auto a = MakeBox(Vector3::ZERO, 1);
+    const auto b = MakeBox(Vector3(5.0f, 0.0f, 0.0f), 2);
+    const auto result = Run(a, b, CsgOperation::DifferenceAB);
+    CHECK(result == a);
+    CHECK(result->FaceCount() == a->FaceCount());
+}
+
+TEST_CASE("Disjoint bounds: intersection is empty", "[boolean][bounds]")
+{
+    const auto a = MakeBox(Vector3::ZERO, 1);
+    const auto b = MakeBox(Vector3(5.0f, 0.0f, 0.0f), 2);
+    CHECK(Run(a, b, CsgOperation::Intersection)->FaceCount() == 0);
+}
+
+TEST_CASE("Disjoint bounds: union keeps both components", "[boolean][bounds]")
+{
+    const auto a = MakeBox(Vector3::ZERO, 1);
+    const auto b = MakeBox(Vector3(5.0f, 0.0f, 0.0f), 2);
+    const auto result = Run(a, b, CsgOperation::Union);
+    CHECK(result != a);
+    CHECK(result->FaceCount() == a->FaceCount() + b->FaceCount());
+    CHECK(Volume(result) == Catch::Approx(16.0).margin(VOLUME_TOLERANCE));
+}
+
+TEST_CASE("Overlapping bounds: difference runs the real path", "[boolean][bounds]")
+{
+    const auto a = MakeBox(Vector3::ZERO, 1);
+    const auto b = MakeBox(Vector3(1.0f, 0.0f, 0.0f), 2);
+    const auto result = Run(a, b, CsgOperation::DifferenceAB);
+    CHECK(result != a);
+    CHECK(Volume(result) == Catch::Approx(4.0).margin(VOLUME_TOLERANCE));
+}
+
+TEST_CASE("Touching or near bounds do not use the shortcut", "[boolean][bounds]")
+{
+    const auto a = MakeBox(Vector3::ZERO, 1);
+    // A gap of zero, and a gap below the margin of epsilon plus one grid step.
+    const float margin = CSG_DEFAULT_EPSILON + static_cast<float>(1.0 / CsgGridScale);
+    for (const float gap : {0.0f, margin * 0.5f})
+    {
+        const auto b = MakeBox(Vector3(2.0f + gap, 0.0f, 0.0f), 2);
+        const auto difference = Run(a, b, CsgOperation::DifferenceAB);
+        CHECK(difference != a);
+        CHECK(Volume(difference) == Catch::Approx(8.0).margin(VOLUME_TOLERANCE));
+        CHECK(Run(a, b, CsgOperation::Intersection)->FaceCount() == 0);
+        CHECK(Volume(Run(a, b, CsgOperation::Union)) == Catch::Approx(16.0).margin(VOLUME_TOLERANCE));
+    }
+}
+
 TEST_CASE("Boolean of boxes that share a face", "[boolean]")
 {
     const auto a = MakeBox(Vector3::ZERO, 1);

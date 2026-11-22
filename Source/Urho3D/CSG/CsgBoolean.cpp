@@ -1639,6 +1639,16 @@ SharedPtr<const CsgSolid> Boolean(const SharedPtr<const CsgSolid>& a, const Shar
     if (b->FaceCount() == 0)
         return operation == CsgOperation::Intersection ? b : a;
 
+    // Disjoint bounds: the cut changes nothing and the intersection is empty. The margin is the epsilon of
+    // CollectCrossings plus one grid step. Union keeps the real path.
+    if (operation != CsgOperation::Union
+        && !a->BoundsOverlap(b->GetBoundsMin(), b->GetBoundsMax(), epsilon + static_cast<float>(1.0 / CsgGridScale)))
+    {
+        if (operation == CsgOperation::DifferenceAB)
+            return a;
+        return SharedPtr<const CsgSolid>(CsgSolid::FromOperand({}, epsilon));
+    }
+
     // The first pass uses the exact decisions. The C# code runs the thick pass first, but the C++ classification
     // is exact: a thick pass can give a closed result with a wrong volume, and no count detects that.
     // The scope sets the flag explicitly, because a nested boolean on one thread can see the scope of an outer one.
