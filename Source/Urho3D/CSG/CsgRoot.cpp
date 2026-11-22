@@ -423,6 +423,10 @@ void CsgRoot::CheckOperandTransforms()
     }
     node_->GetWorldTransform();
 
+    // The build uses the metric scale of the root for the UV, the epsilon and the range limit.
+    if (CsgInternal::GetMetricScale(node_->GetWorldScale()) != cachedMetricScale_)
+        changed = true;
+
     if (changed)
     {
         MarkRebuildRequested();
@@ -1390,21 +1394,16 @@ void CsgRoot::Rebuild()
                 break;
             ++firstChanged;
         }
-        // No visible change can mean an in-place model edit. Then the job evaluates all operands again.
-        const bool unchanged =
-            firstChanged == cachedBrushes_.size() && firstChanged == job->capturedBrushes_.size();
-        if (!unchanged)
+        // No change at all reuses all fold states. A model reload clears the cache, so a stale state cannot stay.
+        job->baseSolid_ = cachedBaseSolid_;
+        job->stepSolids_.assign(cachedStepSolids_.begin(), cachedStepSolids_.begin() + firstChanged);
+        job->reusedOperands_ = firstChanged;
+        // The keys above match, so `cachedSolid_` is the final solid of the build with the same global keys.
+        if (autoApplyResults_ && hasAppliedBuild_ && !lastBuildFailed_ && lastBuildStats_.valid_
+            && pendingResults_.empty() && !baked_ && appliedSolid_ && HasShownOutput())
         {
-            job->baseSolid_ = cachedBaseSolid_;
-            job->stepSolids_.assign(cachedStepSolids_.begin(), cachedStepSolids_.begin() + firstChanged);
-            job->reusedOperands_ = firstChanged;
-            // The keys above match, so `cachedSolid_` is the final solid of the build with the same global keys.
-            if (autoApplyResults_ && hasAppliedBuild_ && !lastBuildFailed_ && lastBuildStats_.valid_
-                && pendingResults_.empty() && !baked_ && appliedSolid_ && HasShownOutput())
-            {
-                job->prevSolid_ = appliedSolid_;
-                job->prevStats_ = lastBuildStats_;
-            }
+            job->prevSolid_ = appliedSolid_;
+            job->prevStats_ = lastBuildStats_;
         }
     }
     // The worker thread must not move the reused states, so the vector gets its full size here.

@@ -1324,9 +1324,20 @@ TEST_CASE("CsgRoot evaluates only the fold steps from the first changed operand"
     BuildFully(root, workQueue);
     REQUIRE(root->GetLastBuildStats().valid_);
 
-    // An explicit rebuild with no change evaluates all steps again.
+    // An explicit rebuild with no change reuses all steps.
     BuildFully(root, workQueue);
-    CHECK(root->GetLastBuildStats().foldSteps_ == 3);
+    CHECK(root->GetLastBuildStats().foldSteps_ == 0);
+    CHECK(root->GetLastBuildStats().operandCount_ == 3);
+    CHECK(root->GetLastBuildStats().valid_);
+
+    SECTION("A change of the root scale starts a rebuild of all steps")
+    {
+        const unsigned revision = root->GetRebuildRevision();
+        root->GetNode()->SetScale(Vector3(4.0f, 4.0f, 4.0f));
+        RunFrames(root, workQueue, 60);
+        CHECK(root->GetRebuildRevision() > revision);
+        CHECK(root->GetLastBuildStats().foldSteps_ == 3);
+    }
 
     SECTION("A change of the last operand evaluates one step")
     {
