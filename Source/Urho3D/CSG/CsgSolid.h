@@ -331,6 +331,8 @@ public:
         void CancelTriangles();
         /// Remove the closed groups of region faces that enclose no volume. See the definition.
         void RemoveEmptyGroups();
+        /// Drop the marked triangles and faces of the region. See the definition.
+        void CompactRegion(const ea::vector<bool>& dropTriangle, const ea::vector<bool>& removeFace);
 
         ea::vector<CsgSharedPolygon> faces_;
         ea::vector<unsigned> triangleStart_;

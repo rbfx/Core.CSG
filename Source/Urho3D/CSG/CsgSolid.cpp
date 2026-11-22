@@ -1921,6 +1921,91 @@ void CsgSolid::Builder::AppendRegion(ea::vector<CsgSharedPolygon>&& faces, ea::s
     RemoveEmptyGroups();
 }
 
+/// Remove the triangles of the region that dropTriangle marks, and the faces that removeFace marks. Both masks
+/// start at the first triangle and at the first face of the region. A face that loses no triangle keeps its fallback
+/// mark. A face that loses some keeps its stored triangles.
+void CsgSolid::Builder::CompactRegion(const ea::vector<bool>& dropTriangle, const ea::vector<bool>& removeFace)
+{
+    const unsigned firstFace = regionFace_;
+    const unsigned endFace = regionFace_ + regionFaces_;
+    const unsigned firstTriangle = triangleStart_[firstFace];
+    // The corners of the region faces own the exact ids and the grid points. A face keeps the corners of its own.
+    unsigned cornerBase = 0;
+    for (unsigned face = 0; face < firstFace; ++face)
+        cornerBase += faces_[face]->vertices_.size();
+    unsigned regionCorners = 0;
+    for (unsigned face = firstFace; face < endFace; ++face)
+        regionCorners += faces_[face]->vertices_.size();
+    const bool hasIds = exactIds_.size() == cornerBase + regionCorners;
+    const bool hasGrid = grid_.size() == cornerBase + regionCorners;
+
+    // The fallback faces are in ascending order. The ones of the region are set again below.
+    ea::vector<unsigned> regionFallback;
+    const auto fallbackBegin = ea::lower_bound(fallbackFaces_.begin(), fallbackFaces_.end(), firstFace);
+    regionFallback.assign(fallbackBegin, fallbackFaces_.end());
+    fallbackFaces_.erase(fallbackBegin, fallbackFaces_.end());
+
+    unsigned writeFace = firstFace;
+    unsigned writeTriangle = firstTriangle;
+    unsigned writeCorner = cornerBase;
+    unsigned readTriangle = firstTriangle;
+    unsigned readCorner = cornerBase;
+    for (unsigned face = firstFace; face < endFace; ++face)
+    {
+        const unsigned end = triangleStart_[face + 1];
+        const unsigned keptStart = writeTriangle;
+        for (unsigned t = readTriangle; t < end && !removeFace[face - firstFace]; ++t)
+        {
+            if (dropTriangle[t - firstTriangle])
+                continue;
+            for (unsigned corner = 0; corner < 3; ++corner)
+            {
+                trianglePositions_[writeTriangle * 3 + corner] = trianglePositions_[t * 3 + corner];
+                triangleVertices_[writeTriangle * 3 + corner] = triangleVertices_[t * 3 + corner];
+            }
+            ++writeTriangle;
+        }
+        // A face that loses no triangle keeps its fallback mark. A face that loses some keeps its stored triangles.
+        const bool isFallback = ea::binary_search(regionFallback.begin(), regionFallback.end(), face)
+            && writeTriangle - keptStart == end - readTriangle;
+        const unsigned cornerCount = faces_[face]->vertices_.size();
+        readTriangle = end;
+        const unsigned cornerStart = readCorner;
+        readCorner += cornerCount;
+        // A face that the mask removes goes away.
+        if (removeFace[face - firstFace])
+            continue;
+        if (writeFace != face)
+        {
+            faces_[writeFace] = ea::move(faces_[face]);
+            faceMin_[writeFace] = faceMin_[face];
+            faceMax_[writeFace] = faceMax_[face];
+        }
+        if (isFallback)
+            fallbackFaces_.push_back(writeFace);
+        for (unsigned i = 0; i < cornerCount; ++i)
+        {
+            if (hasIds)
+                exactIds_[writeCorner + i] = exactIds_[cornerStart + i];
+            if (hasGrid)
+                grid_[writeCorner + i] = grid_[cornerStart + i];
+        }
+        writeCorner += cornerCount;
+        triangleStart_[++writeFace] = writeTriangle;
+    }
+    faces_.erase(faces_.begin() + writeFace, faces_.end());
+    faceMin_.erase(faceMin_.begin() + writeFace, faceMin_.end());
+    faceMax_.erase(faceMax_.begin() + writeFace, faceMax_.end());
+    triangleStart_.erase(triangleStart_.begin() + writeFace + 1, triangleStart_.end());
+    if (hasIds)
+        exactIds_.erase(exactIds_.begin() + writeCorner, exactIds_.end());
+    if (hasGrid)
+        grid_.erase(grid_.begin() + writeCorner, grid_.end());
+    trianglePositions_.erase(trianglePositions_.begin() + writeTriangle * 3, trianglePositions_.end());
+    triangleVertices_.erase(triangleVertices_.begin() + writeTriangle * 3, triangleVertices_.end());
+    regionFaces_ = writeFace - firstFace;
+}
+
 /// Cancel the triangles of the region that are on the same three points. Two triangles in opposite directions are
 /// a sheet with no volume: the two go away. Two in one direction stay: each has its own neighbors, and one alone
 /// leaves open edges. A triangle with two corners on one point has no area, and its other two edges cancel: it
@@ -2055,72 +2140,15 @@ void CsgSolid::Builder::CancelTriangles()
     if (!anyDrop)
         return;
 
-    // The fallback faces are in ascending order. The ones of the region are set again below.
-    ea::vector<unsigned> regionFallback;
-    const auto fallbackBegin = ea::lower_bound(fallbackFaces_.begin(), fallbackFaces_.end(), firstFace);
-    regionFallback.assign(fallbackBegin, fallbackFaces_.end());
-    fallbackFaces_.erase(fallbackBegin, fallbackFaces_.end());
-
-    unsigned writeFace = firstFace;
-    unsigned writeTriangle = firstTriangle;
-    unsigned writeCorner = cornerBase;
-    unsigned readTriangle = firstTriangle;
-    unsigned readCorner = cornerBase;
+    ea::vector<bool> removeFace(regionFaces_);
     for (unsigned face = firstFace; face < endFace; ++face)
     {
-        const unsigned end = triangleStart_[face + 1];
-        const unsigned keptStart = writeTriangle;
-        for (unsigned t = readTriangle; t < end; ++t)
-        {
-            if (drop[t - firstTriangle])
-                continue;
-            for (unsigned corner = 0; corner < 3; ++corner)
-            {
-                trianglePositions_[writeTriangle * 3 + corner] = trianglePositions_[t * 3 + corner];
-                triangleVertices_[writeTriangle * 3 + corner] = triangleVertices_[t * 3 + corner];
-            }
-            ++writeTriangle;
-        }
-        // A face that loses no triangle keeps its fallback mark. A face that loses some keeps its stored triangles.
-        const bool isFallback = ea::binary_search(regionFallback.begin(), regionFallback.end(), face)
-            && writeTriangle - keptStart == end - readTriangle;
-        const bool emptied = end > readTriangle && writeTriangle == keptStart;
-        const unsigned cornerCount = faces_[face]->vertices_.size();
-        readTriangle = end;
-        const unsigned cornerStart = readCorner;
-        readCorner += cornerCount;
-        // A face that loses all its triangles goes away.
-        if (emptied)
-            continue;
-        if (writeFace != face)
-        {
-            faces_[writeFace] = ea::move(faces_[face]);
-            faceMin_[writeFace] = faceMin_[face];
-            faceMax_[writeFace] = faceMax_[face];
-        }
-        if (isFallback)
-            fallbackFaces_.push_back(writeFace);
-        for (unsigned i = 0; i < cornerCount; ++i)
-        {
-            if (hasIds)
-                exactIds_[writeCorner + i] = exactIds_[cornerStart + i];
-            if (hasGrid)
-                grid_[writeCorner + i] = grid_[cornerStart + i];
-        }
-        writeCorner += cornerCount;
-        triangleStart_[++writeFace] = writeTriangle;
+        bool all = triangleStart_[face + 1] > triangleStart_[face];
+        for (unsigned t = triangleStart_[face]; t < triangleStart_[face + 1]; ++t)
+            all &= drop[t - firstTriangle];
+        removeFace[face - firstFace] = all;
     }
-    faces_.erase(faces_.begin() + writeFace, faces_.end());
-    faceMin_.erase(faceMin_.begin() + writeFace, faceMin_.end());
-    faceMax_.erase(faceMax_.begin() + writeFace, faceMax_.end());
-    triangleStart_.erase(triangleStart_.begin() + writeFace + 1, triangleStart_.end());
-    if (hasIds)
-        exactIds_.erase(exactIds_.begin() + writeCorner, exactIds_.end());
-    if (hasGrid)
-        grid_.erase(grid_.begin() + writeCorner, grid_.end());
-    trianglePositions_.erase(trianglePositions_.begin() + writeTriangle * 3, trianglePositions_.end());
-    triangleVertices_.erase(triangleVertices_.begin() + writeTriangle * 3, triangleVertices_.end());
-    regionFaces_ = writeFace - firstFace;
+    CompactRegion(drop, removeFace);
 }
 
 /// Remove the closed groups of region faces that enclose no volume. Coincident faces of the operands can leave
@@ -2170,64 +2198,13 @@ void CsgSolid::Builder::RemoveEmptyGroups()
     if (remove.empty())
         return;
 
-    // The fallback faces are in ascending order. The ones of the region are set again below.
-    ea::vector<unsigned> regionFallback;
-    const auto fallbackBegin = ea::lower_bound(fallbackFaces_.begin(), fallbackFaces_.end(), firstFace);
-    regionFallback.assign(fallbackBegin, fallbackFaces_.end());
-    fallbackFaces_.erase(fallbackBegin, fallbackFaces_.end());
-
-    const bool hasIds = exactIds_.size() == corners;
-    unsigned writeFace = firstFace;
-    unsigned writeTriangle = firstTriangle;
-    unsigned writeCorner = cornerBase;
-    unsigned readTriangle = firstTriangle;
+    ea::vector<bool> dropTriangle(endTriangle - firstTriangle);
     for (unsigned face = firstFace; face < endFace; ++face)
     {
-        const unsigned end = triangleStart_[face + 1];
-        const unsigned cornerFrom = cornerStart[face - firstFace];
-        const unsigned cornerCount = cornerStart[face - firstFace + 1] - cornerFrom;
-        const unsigned readStart = readTriangle;
-        readTriangle = end;
-        if (remove[face - firstFace])
-            continue;
-        for (unsigned t = readStart; t < end; ++t)
-        {
-            for (unsigned corner = 0; corner < 3; ++corner)
-            {
-                trianglePositions_[writeTriangle * 3 + corner] = trianglePositions_[t * 3 + corner];
-                triangleVertices_[writeTriangle * 3 + corner] = triangleVertices_[t * 3 + corner];
-            }
-            ++writeTriangle;
-        }
-        if (writeFace != face)
-        {
-            faces_[writeFace] = ea::move(faces_[face]);
-            faceMin_[writeFace] = faceMin_[face];
-            faceMax_[writeFace] = faceMax_[face];
-        }
-        if (ea::binary_search(regionFallback.begin(), regionFallback.end(), face))
-            fallbackFaces_.push_back(writeFace);
-        for (unsigned i = 0; i < cornerCount; ++i)
-        {
-            if (hasIds)
-                exactIds_[writeCorner + i] = exactIds_[cornerFrom + i];
-            if (hasGrid)
-                grid_[writeCorner + i] = grid_[cornerFrom + i];
-        }
-        writeCorner += cornerCount;
-        triangleStart_[++writeFace] = writeTriangle;
+        for (unsigned t = triangleStart_[face]; t < triangleStart_[face + 1]; ++t)
+            dropTriangle[t - firstTriangle] = remove[face - firstFace];
     }
-    faces_.erase(faces_.begin() + writeFace, faces_.end());
-    faceMin_.erase(faceMin_.begin() + writeFace, faceMin_.end());
-    faceMax_.erase(faceMax_.begin() + writeFace, faceMax_.end());
-    triangleStart_.erase(triangleStart_.begin() + writeFace + 1, triangleStart_.end());
-    if (hasIds)
-        exactIds_.erase(exactIds_.begin() + writeCorner, exactIds_.end());
-    if (hasGrid)
-        grid_.erase(grid_.begin() + writeCorner, grid_.end());
-    trianglePositions_.erase(trianglePositions_.begin() + writeTriangle * 3, trianglePositions_.end());
-    triangleVertices_.erase(triangleVertices_.begin() + writeTriangle * 3, triangleVertices_.end());
-    regionFaces_ = writeFace - firstFace;
+    CompactRegion(dropTriangle, remove);
 }
 
 SharedPtr<CsgSolid> CsgSolid::Builder::Finish()
@@ -2348,18 +2325,24 @@ unsigned CsgSolid::OpenPositionEdgeCount() const
     return CountOpenPositionEdges(trianglePositions_, faces_);
 }
 
+/// Signed volume of the tetrahedron from the origin to a triangle with three corners.
+inline double SignedTetrahedronVolume(const Vector3* corners)
+{
+    const Vector3& a = corners[0];
+    const Vector3& b = corners[1];
+    const Vector3& c = corners[2];
+    return (static_cast<double>(a.x_) * (static_cast<double>(b.y_) * c.z_ - static_cast<double>(b.z_) * c.y_)
+               + static_cast<double>(a.y_) * (static_cast<double>(b.z_) * c.x_ - static_cast<double>(b.x_) * c.z_)
+               + static_cast<double>(a.z_) * (static_cast<double>(b.x_) * c.y_ - static_cast<double>(b.y_) * c.x_))
+        / 6.0;
+}
+
 double CsgSolid::Volume() const
 {
     double sum = 0.0;
     for (unsigned i = 0; i + 2 < trianglePositions_.size(); i += 3)
     {
-        const Vector3& a = trianglePositions_[i];
-        const Vector3& b = trianglePositions_[i + 1];
-        const Vector3& c = trianglePositions_[i + 2];
-        sum += (static_cast<double>(a.x_) * (static_cast<double>(b.y_) * c.z_ - static_cast<double>(b.z_) * c.y_)
-                   + static_cast<double>(a.y_) * (static_cast<double>(b.z_) * c.x_ - static_cast<double>(b.x_) * c.z_)
-                   + static_cast<double>(a.z_) * (static_cast<double>(b.x_) * c.y_ - static_cast<double>(b.y_) * c.x_))
-            / 6.0;
+        sum += SignedTetrahedronVolume(trianglePositions_.data() + i);
     }
     return sum;
 }
@@ -2372,13 +2355,7 @@ double CsgSolid::ComponentVolume(unsigned component) const
         const unsigned face = componentFaces_[i];
         for (unsigned t = triangleStart_[face]; t < triangleStart_[face + 1]; ++t)
         {
-            const Vector3& a = trianglePositions_[t * 3];
-            const Vector3& b = trianglePositions_[t * 3 + 1];
-            const Vector3& c = trianglePositions_[t * 3 + 2];
-            sum += (static_cast<double>(a.x_) * (static_cast<double>(b.y_) * c.z_ - static_cast<double>(b.z_) * c.y_)
-                       + static_cast<double>(a.y_) * (static_cast<double>(b.z_) * c.x_ - static_cast<double>(b.x_) * c.z_)
-                       + static_cast<double>(a.z_) * (static_cast<double>(b.x_) * c.y_ - static_cast<double>(b.y_) * c.x_))
-                / 6.0;
+            sum += SignedTetrahedronVolume(trianglePositions_.data() + t * 3);
         }
     }
     return sum;
