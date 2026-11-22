@@ -425,6 +425,35 @@ TEST_CASE("CsgRoot queues a result while auto-apply is off", "[root]")
     CHECK(!root->ApplyPendingResult());
 }
 
+TEST_CASE("CsgRoot keeps only the newest pending result", "[root]")
+{
+    auto context = MakeCsgTestContext();
+    auto* workQueue = context->GetSubsystem<WorkQueue>();
+
+    AddBoxModel(context, "Csg/BoxA.mdl", Vector3::ONE);
+    AddBoxModel(context, "Csg/BoxB.mdl", Vector3::ONE);
+
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+
+    CsgRoot* root = MakeBoxRoot(scene, "PendingNewest");
+    root->SetAutoApplyResults(false);
+    CsgBrush* cut = AddBoxBrush(root, "Cut", Vector3(1.0f, 1.0f, 1.0f), CsgOperation::DifferenceAB);
+    root->Rebuild();
+    RunFrames(root, workQueue, 60);
+    REQUIRE(root->HasPendingResult());
+
+    // A drag with auto-apply off. Each step builds a result.
+    for (int i = 0; i < 3; ++i)
+    {
+        cut->GetNode()->SetPosition(Vector3(1.0f + 0.1f * static_cast<float>(i), 0.0f, 0.0f));
+        RunFrames(root, workQueue, 60);
+    }
+    CHECK(root->GetPendingResultRevision() == root->GetRebuildRevision());
+    CHECK(root->ApplyPendingResult());
+    CHECK(!root->HasPendingResult());
+}
+
 TEST_CASE("CsgInternal::RescalePolygons scales positions and fixes normals", "[root]")
 {
     auto context = MakeCsgTestContext();

@@ -359,7 +359,7 @@ private:
     /// Set the pick table of the applied result. A null model clears it.
     void SetPickTable(Model* model, CsgPickTable table);
 
-    static void ExecuteBuildJob(unsigned threadIndex, WorkQueue* queue, const std::shared_ptr<BuildJob>& job);
+    static void ExecuteBuildJob(unsigned threadIndex, WorkQueue* queue, std::shared_ptr<BuildJob> job);
     static void ApplyBuildJobResultOnMainThread(const std::shared_ptr<BuildJob>& job, SharedPtr<CsgTriangulatedModel> triangulated);
     /// Fold the operands in order onto the base solid. Append the fold state after each operand.
     /// The operands that already have a state in `stepSolids` are skipped.

@@ -1442,7 +1442,7 @@ void CsgRoot::Rebuild()
     rebuildInFlightId_ = job->buildId_;
     rebuildDirty_ = false;
 
-    workQueue->PostTask([job](unsigned threadIndex, WorkQueue* queue) { ExecuteBuildJob(threadIndex, queue, job); },
+    workQueue->PostTask([job = job](unsigned threadIndex, WorkQueue* queue) mutable { ExecuteBuildJob(threadIndex, queue, ea::move(job)); },
         TaskPriority::Medium);
 }
 
@@ -1452,7 +1452,7 @@ void CsgRoot::SetTestBuildHook(std::function<void()> hook)
     testBuildHook = std::move(hook);
 }
 
-void CsgRoot::ExecuteBuildJob(unsigned threadIndex, WorkQueue* queue, const std::shared_ptr<BuildJob>& job)
+void CsgRoot::ExecuteBuildJob(unsigned threadIndex, WorkQueue* queue, std::shared_ptr<BuildJob> job)
 {
     (void)threadIndex;
 
@@ -1489,7 +1489,7 @@ void CsgRoot::ExecuteBuildJob(unsigned threadIndex, WorkQueue* queue, const std:
             job->stats_.triangulateMs_ = 0.0f;
             job->stats_.buildModelMs_ = 0.0f;
             job->stats_.outputSkipped_ = true;
-            queue->PostDelayedTaskForMainThread([job](unsigned, WorkQueue*) mutable
+            queue->PostDelayedTaskForMainThread([job = ea::move(job)](unsigned, WorkQueue*) mutable
             { ApplyBuildJobResultOnMainThread(job, nullptr); });
             return;
         }
@@ -1545,7 +1545,8 @@ void CsgRoot::ExecuteBuildJob(unsigned threadIndex, WorkQueue* queue, const std:
         URHO3D_LOGERROR("CsgRoot({}): the rebuild failed, the output does not change", job->componentId_);
     }
 
-    queue->PostDelayedTaskForMainThread([job, triangulated = ea::move(triangulated)](unsigned, WorkQueue*) mutable
+    // The task owns the job, so the main thread releases the last reference.
+    queue->PostDelayedTaskForMainThread([job = ea::move(job), triangulated = ea::move(triangulated)](unsigned, WorkQueue*) mutable
     { ApplyBuildJobResultOnMainThread(job, ea::move(triangulated)); });
 }
 
@@ -1588,6 +1589,8 @@ void CsgRoot::ApplyBuildJobResultOnMainThread(
             failure.model_ = MakeShared<Model>(root->context_);
             failure.revision_ = job->buildId_;
             failure.failed_ = true;
+            // Only the newest result stays. Older ones are out of date.
+            root->pendingResults_.clear();
             root->pendingResults_.push_back(ea::move(failure));
         }
         return;
@@ -1688,6 +1691,8 @@ void CsgRoot::ApplyBuildJobResultOnMainThread(
         PendingBuildResult pending{renderableModel, materials, job->buildId_, job->stats_};
         pending.components_ = ea::move(components);
         pending.pickTable_ = ea::move(job->pickTable_);
+        // Only the newest result stays. Older ones are out of date.
+        root->pendingResults_.clear();
         root->pendingResults_.push_back(ea::move(pending));
     }
 
@@ -1725,6 +1730,12 @@ bool CsgRoot::Bake()
     if (!node_ || rebuildInFlight_ || rebuildDirty_ || lastBuildFailed_ || HasPendingResult() || !cachedSolid_
         || cachedBrushes_.empty() || cachedSourceModels_.empty())
     {
+        return false;
+    }
+    // The key of a face packs the model index in 16 bits. Each bake keeps the old tables, so stop before the keys collide.
+    if (cachedSourceModels_.size() >= 0x8000u)
+    {
+        URHO3D_LOGERROR("CsgRoot({}): too many bakes, the root does not bake again", GetID());
         return false;
     }
     for (const BrushFingerprint& fingerprint : cachedBrushes_)
