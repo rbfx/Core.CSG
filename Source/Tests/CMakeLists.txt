@@ -73,6 +73,7 @@ target_compile_definitions (${TARGET_NAME} PRIVATE Plugin_RbfxCsg_EXPORT=1)
 # The diagnostic tests ([.diagnose]) read counters inside the boolean. The plugin build does not define this macro.
 target_compile_definitions (${TARGET_NAME} PRIVATE CSG_DIAGNOSTICS=1)
 target_compile_definitions (${TARGET_NAME} PRIVATE CSG_SAMPLE_DATA_DIR="${RbfxCsg_SOURCE_DIR}/SampleData")
+target_compile_definitions (${TARGET_NAME} PRIVATE CSG_GOLDEN_DEFAULT_DIR="${RbfxCsg_SOURCE_DIR}/.backup/golden")
 # The preset test loads the brush preset models from the CoreData of the engine package.
 target_compile_definitions (${TARGET_NAME} PRIVATE CSG_CORE_DATA_DIR="${Urho3D_PACKAGE_ROOT}/bin/CoreData")
 # CI sets this option. Then a missing preset model fails the test. The variable CSG_REQUIRE_CORE_DATA does the same at run time.

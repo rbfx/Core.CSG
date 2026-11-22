@@ -66,7 +66,8 @@ constexpr const char* MODE_NAME = "double";
 constexpr const char* MODE_NAME = "float";
 #endif
 
-constexpr const char* DEFAULT_GOLDEN_DIR = "/home/rk/src/rbfx/rbfx-csg/.backup/golden";
+// CMake defines CSG_GOLDEN_DEFAULT_DIR. The environment variable CSG_GOLDEN_DIR overrides it.
+constexpr const char* DEFAULT_GOLDEN_DIR = CSG_GOLDEN_DEFAULT_DIR;
 
 SolidPtr MakeSolid(ea::vector<CsgPolygon>&& polygons)
 {
@@ -504,13 +505,20 @@ TEST_CASE("Golden corpus of boolean results", "[.golden]")
     REQUIRE(corpus.GetDuplicateCount() == 0);
 
     const std::filesystem::path directory = GetEnv("CSG_GOLDEN_DIR", DEFAULT_GOLDEN_DIR);
-    std::filesystem::create_directories(directory);
     const std::string baseName = std::string("golden-") + MODE_NAME;
     const std::filesystem::path baselinePath = directory / (baseName + ".txt");
 
     if (GetEnv("CSG_GOLDEN_MODE", "compare") == "write")
     {
+        std::filesystem::create_directories(directory);
         WriteLines(baselinePath, lines);
+        return;
+    }
+
+    // This Catch version has no SKIP. A missing baseline gives a warning and the test returns.
+    if (!std::filesystem::exists(baselinePath))
+    {
+        WARN("No golden baseline at " << baselinePath.string() << ". The test is skipped.");
         return;
     }
 
