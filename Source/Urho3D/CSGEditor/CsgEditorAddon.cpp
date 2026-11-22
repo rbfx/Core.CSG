@@ -1632,14 +1632,11 @@ void CsgEditorAddon::EndHandleDrag(bool commit)
             RestoreShapeAttributes(brush, dragSnapshot_);
         else
         {
-            // The drag is over and it changed the shape. The recenter is a part of the same undo step.
-            if (SnapshotShapeAttributes(brush) != dragSnapshot_)
+            // The drag is over. If it changed the shape, the recenter is a part of the same undo step.
+            if (auto states = CommitShapeHandleDrag(brush, ShapeEditState{dragSnapshot_, dragStartPosition_}, autoRecenter_))
             {
-                if (autoRecenter_)
-                    RecenterShapePivot(brush);
-                ShapeEditState oldState{dragSnapshot_, dragStartPosition_};
                 const auto action =
-                    MakeShared<ShapeHandleDragAction>(brush, ea::move(oldState), CaptureShapeEditState(brush));
+                    MakeShared<ShapeHandleDragAction>(brush, ea::move(states->first), ea::move(states->second));
                 if (Node* rootNode = FindActiveRoot(brush->GetNode()))
                     owner_->PushAction(MakeShared<RebuildRootActionWrapper>(action, rootNode));
                 else

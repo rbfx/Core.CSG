@@ -390,6 +390,16 @@ bool RecenterShapePivot(Component* brush)
     return true;
 }
 
+ea::optional<ea::pair<ShapeEditState, ShapeEditState>> CommitShapeHandleDrag(
+    Component* brush, const ShapeEditState& startState, bool autoRecenter)
+{
+    if (!brush || SnapshotShapeAttributes(brush) == startState.attributes_)
+        return ea::nullopt;
+    if (autoRecenter)
+        RecenterShapePivot(brush);
+    return ea::make_pair(startState, CaptureShapeEditState(brush));
+}
+
 bool ApplyShapeHandleDrag(Component* brush, const ShapeAttributeSnapshot& start, const ea::vector<unsigned>& ids,
     const Vector3& delta, ea::optional<Vector3>& acceptedDelta)
 {

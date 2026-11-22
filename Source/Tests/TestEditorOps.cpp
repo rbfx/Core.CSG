@@ -1962,6 +1962,46 @@ TEST_CASE("RecenterShapePivot moves the node and the undo state restores both", 
     CHECK_FALSE(RecenterShapePivot(rootNode->GetComponent<CsgRoot>()));
 }
 
+TEST_CASE("CommitShapeHandleDrag gives one undo step with the recenter", "[editorops][handles][recenter]")
+{
+    Fixture f;
+    Node* rootNode = f.MakeRoot();
+    Node* boxNode = AddBrushNodeOfType(rootNode, "CsgBoxBrush", 0, Vector3(1.0f, 2.0f, 3.0f));
+    REQUIRE(boxNode);
+    Component* brush = FindShapeBrush(boxNode);
+    REQUIRE(brush);
+
+    // A drag that changes nothing gives no undo step.
+    const ShapeEditState start = CaptureShapeEditState(brush);
+    CHECK_FALSE(CommitShapeHandleDrag(brush, start, true));
+    CHECK_FALSE(CommitShapeHandleDrag(nullptr, start, true));
+    CHECK(CaptureShapeEditState(brush) == start);
+
+    // A drag without the recenter keeps the node position.
+    REQUIRE(MoveShapeHandles(brush, {21}, Vector3(2.0f, 0.0f, 0.0f)));
+    const auto plain = CommitShapeHandleDrag(brush, start, false);
+    REQUIRE(plain);
+    CHECK(plain->first == start);
+    CHECK(plain->second.nodePosition_ == start.nodePosition_);
+    CHECK(plain->second == CaptureShapeEditState(brush));
+    CHECK(RestoreShapeEditState(brush, start));
+
+    // A drag with the recenter moves the node. One undo restores the attributes and the position.
+    REQUIRE(MoveShapeHandles(brush, {21}, Vector3(2.0f, 0.0f, 0.0f)));
+    const auto commit = CommitShapeHandleDrag(brush, start, true);
+    REQUIRE(commit);
+    CHECK(commit->first == start);
+    CHECK(commit->second == CaptureShapeEditState(brush));
+    CHECK(commit->second.nodePosition_ != start.nodePosition_);
+    CHECK(commit->second.attributes_ != start.attributes_);
+
+    CHECK(RestoreShapeEditState(brush, commit->first));
+    CHECK(CaptureShapeEditState(brush) == start);
+    CHECK(boxNode->GetPosition() == start.nodePosition_);
+    CHECK(RestoreShapeEditState(brush, commit->second));
+    CHECK(CaptureShapeEditState(brush) == commit->second);
+}
+
 namespace
 {
 

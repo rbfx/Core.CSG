@@ -152,6 +152,12 @@ bool RestoreShapeEditState(Component* component, const ShapeEditState& state);
 /// does not answer, the shape is already centered, or the new parameters are not valid.
 bool RecenterShapePivot(Component* brush);
 
+/// End a handle drag. Return nothing if the attributes still equal the start state.
+/// Else recenter the shape if `autoRecenter` is true. Return the start state and the end state.
+/// One undo step restores both states together.
+ea::optional<ea::pair<ShapeEditState, ShapeEditState>> CommitShapeHandleDrag(
+    Component* brush, const ShapeEditState& startState, bool autoRecenter);
+
 /// Apply one frame of a handle drag. Restore the start snapshot, then move by the total delta.
 /// A zero delta is the start shape. It is accepted with no move call.
 /// A refused move applies the last accepted delta again, so the shape keeps the last valid state.
