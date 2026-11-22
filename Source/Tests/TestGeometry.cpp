@@ -246,4 +246,21 @@ TEST_CASE("CsgBuildPolygonsFromModel skips a triangle with an index outside of t
     CHECK(polygons.size() == 2);
 }
 
+TEST_CASE("CsgBuildPolygonsFromModel reads a model without an index buffer", "[geometry]")
+{
+    auto context = MakeShared<Context>();
+    const float data[6][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0, 1}, {0, 1, 1}};
+    auto vb = MakeShared<VertexBuffer>(context);
+    vb->SetShadowed(true);
+    vb->SetSize(6, {VertexElement(TYPE_VECTOR3, SEM_POSITION)});
+    vb->Update(data);
+    auto geometry = MakeShared<Geometry>(context);
+    geometry->SetVertexBuffers({vb});
+    geometry->SetDrawRange(TRIANGLE_LIST, 0, 0, 0, 6);
+    auto model = MakeShared<Model>(context);
+    model->SetNumGeometries(1);
+    model->SetGeometry(0, 0, geometry);
+    CHECK(CsgBuildPolygonsFromModel(model, Matrix3x4::IDENTITY, 0).size() == 2);
+}
+
 } // namespace Urho3D

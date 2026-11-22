@@ -213,7 +213,8 @@ ea::vector<CsgPolygon> CsgBuildPolygonsFromModel(const Model* model, const Matri
         const unsigned vertexCount = geom->GetVertexBuffer(0)->GetVertexCount();
 
         // The draw range selects the triangles. Geometries of one model can share one index buffer.
-        const unsigned indexCount = geom->GetIndexCount();
+        // Without an index buffer the draw range is a vertex range.
+        const unsigned indexCount = indexData ? geom->GetIndexCount() : geom->GetVertexCount();
         const unsigned indexStart = indexData ? geom->GetIndexStart() : geom->GetVertexStart();
         const unsigned indexEnd = indexStart + indexCount;
 
