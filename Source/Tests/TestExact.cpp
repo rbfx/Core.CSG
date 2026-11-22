@@ -1665,6 +1665,108 @@ TEST_CASE("RoundCrossing matches the int128 oracle", "[exact][stress]")
     REQUIRE(degenerate < CaseCount / 2);
 }
 
+/// Check the contract of CrossingCell on one axis: lower <= x <= upper, and upper - lower is 0 or 1.
+/// The check uses d * (x - g) = span * n - (g - low) * d with d > 0, in exact 128 bit integers.
+static void CheckCrossingAxis(
+    int64_t low, int64_t high, Int128 n, Int128 d, int64_t rounded, int64_t lower, int64_t upper, bool* onGrid)
+{
+    if (CsgTest::Sign(d) < 0)
+    {
+        n = Negated(n);
+        d = Negated(d);
+    }
+    const int64_t span = high - low;
+    const auto sideOf = [&](int64_t g) { return CsgTest::Sign(CsgTest::Mul(n, span) - CsgTest::Mul(d, g - low)); };
+    REQUIRE(lower <= rounded);
+    REQUIRE(rounded <= upper);
+    REQUIRE(upper - lower <= 1);
+    REQUIRE(sideOf(lower) >= 0);
+    REQUIRE(sideOf(upper) <= 0);
+    if (onGrid)
+        *onGrid = sideOf(rounded) == 0;
+}
+
+TEST_CASE("CrossingCell matches the int128 oracle", "[exact][stress]")
+{
+    std::mt19937_64 random(8086);
+    int tested = 0;
+    int zeroSpan = 0;
+    int negativeSpan = 0;
+    int onGridCount = 0;
+    for (int i = 0; i < 30000; ++i)
+    {
+        const int64_t range = i % 3 == 0 ? 30 : (i % 3 == 1 ? 5000 : CsgGridIntegerLimit - 1);
+        const auto point = [&]() { return P(RandomGrid(random, range), RandomGrid(random, range), RandomGrid(random, range)); };
+        const CsgGridPoint t0 = point();
+        const CsgGridPoint t1 = point();
+        const CsgGridPoint t2 = point();
+        const CsgGridPoint low = point();
+        CsgGridPoint high = point();
+        // Some edges have a zero span on one or two axes.
+        if (i % 5 == 0)
+            high.x_ = low.x_;
+        if (i % 7 == 0)
+            high.y_ = low.y_;
+
+        const Int128 lowVolume = CsgTest::ReferenceVolume(t0, t1, t2, low);
+        const Int128 difference = lowVolume - CsgTest::ReferenceVolume(t0, t1, t2, high);
+        if (CsgTest::Sign(difference) == 0 || CsgTest::Sign(lowVolume) * CsgTest::Sign(CsgTest::ReferenceVolume(t0, t1, t2, high)) > 0)
+            continue;
+
+        const CsgNormal normal = CsgExact::Normal(t0, t1, t2);
+        const CsgExactVolume libraryLow = CsgExact::Dot(normal, t0, low);
+        const CsgExactVolume libraryDifference = CsgExact::Dot(normal, high, low);
+        const CsgGridPoint rounded = CsgExact::RoundCrossing(low, high, libraryLow, libraryDifference);
+        CsgGridPoint lower;
+        CsgGridPoint upper;
+        CsgExact::CrossingCell(low, high, libraryLow, libraryDifference, rounded, lower, upper);
+
+        bool onGrid[3] = {};
+        CheckCrossingAxis(low.x_, high.x_, lowVolume, difference, rounded.x_, lower.x_, upper.x_, &onGrid[0]);
+        CheckCrossingAxis(low.y_, high.y_, lowVolume, difference, rounded.y_, lower.y_, upper.y_, &onGrid[1]);
+        CheckCrossingAxis(low.z_, high.z_, lowVolume, difference, rounded.z_, lower.z_, upper.z_, &onGrid[2]);
+        zeroSpan += (high.x_ == low.x_) + (high.y_ == low.y_) + (high.z_ == low.z_);
+        negativeSpan += (high.x_ < low.x_) + (high.y_ < low.y_) + (high.z_ < low.z_);
+        onGridCount += onGrid[0] + onGrid[1] + onGrid[2];
+        ++tested;
+    }
+    REQUIRE(tested > 10000);
+    REQUIRE(zeroSpan > 1000);
+    REQUIRE(negativeSpan > 1000);
+    REQUIRE(onGridCount > 1000);
+}
+
+TEST_CASE("CrossingCell is a single cell when x is exactly on the grid", "[exact]")
+{
+    std::mt19937_64 random(4242);
+    for (int i = 0; i < 20000; ++i)
+    {
+        const int64_t range = i % 2 ? 1000 : CsgGridIntegerLimit - 1;
+        const int64_t low = RandomGrid(random, range);
+        const int64_t high = RandomGrid(random, range);
+        const int64_t span = high - low;
+        if (span == 0)
+            continue;
+        // n / d = j / |span| gives x = low + sign(span) * j, an integer.
+        const int64_t size = span < 0 ? -span : span;
+        const int64_t j = static_cast<int64_t>(random() % static_cast<uint64_t>(size + 1));
+        const bool negate = (random() & 1) != 0;
+        const CsgExactVolume n = MakeVolume(MakeInt128(negate ? -j : j));
+        const CsgExactVolume d = MakeVolume(MakeInt128(negate ? -size : size));
+        const CsgGridPoint a = P(low, low, low);
+        const CsgGridPoint b = P(high, high, high);
+        const CsgGridPoint rounded = CsgExact::RoundCrossing(a, b, n, d);
+        CsgGridPoint lower;
+        CsgGridPoint upper;
+        CsgExact::CrossingCell(a, b, n, d, rounded, lower, upper);
+        const int64_t x = low + (span < 0 ? -j : j);
+        REQUIRE(rounded.x_ == x);
+        REQUIRE(lower.x_ == x);
+        REQUIRE(upper.x_ == x);
+        REQUIRE(lower.z_ == upper.z_);
+    }
+}
+
 TEST_CASE("RoundCrossing with a plane through the edge center", "[exact]")
 {
     // The plane z = 0 cuts every edge at its center. The center is an exact tie in x, y and z.
