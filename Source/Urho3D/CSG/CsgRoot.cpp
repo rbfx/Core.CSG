@@ -99,6 +99,12 @@ struct CsgRoot::BuildJob
     CsgPickTable pickTable_;
     /// True if the boolean threw. The worker thread sets it before it posts the main thread task.
     bool failed_{};
+    /// Final solid and statistics of the last applied build. The main thread sets them only if the
+    /// output shows that build. The worker thread compares the final solid with `prevSolid_`.
+    SharedPtr<const CsgSolid> prevSolid_;
+    CsgBuildStats prevStats_;
+    /// True if the final solid is `prevSolid_`. The worker thread skips the output stages then.
+    bool unchangedOutput_{};
 };
 
 namespace
@@ -547,10 +553,18 @@ void CsgRoot::RemoveResultNode()
     const SharedPtr<Node> resultNode{resultNode_.Get()};
     resultNode_ = nullptr;
     output_ = nullptr;
+    appliedSolid_ = nullptr;
     collisionShape_ = nullptr;
     collisionBody_ = nullptr;
     if (resultNode)
         resultNode->Remove();
+}
+
+bool CsgRoot::HasShownOutput() const
+{
+    const Node* resultNode = resultNode_;
+    const StaticModel* output = output_;
+    return resultNode && resultNode->GetParent() == node_ && output && output->GetModel();
 }
 
 Node* CsgRoot::GetResultNode() const
@@ -671,6 +685,8 @@ void CsgRoot::AddBrush()
 
 void CsgRoot::ApplyResultToOutput(Model* model, const ResourceRefList& materials)
 {
+    // Every output change clears the shown solid. The apply of a build result sets it again.
+    appliedSolid_ = nullptr;
     StaticModel* output = GetOrCreateOutputStaticModel();
     if (!output)
         return;
@@ -1382,6 +1398,13 @@ void CsgRoot::Rebuild()
             job->baseSolid_ = cachedBaseSolid_;
             job->stepSolids_.assign(cachedStepSolids_.begin(), cachedStepSolids_.begin() + firstChanged);
             job->reusedOperands_ = firstChanged;
+            // The keys above match, so `cachedSolid_` is the final solid of the build with the same global keys.
+            if (autoApplyResults_ && hasAppliedBuild_ && !lastBuildFailed_ && lastBuildStats_.valid_
+                && pendingResults_.empty() && !baked_ && appliedSolid_ && HasShownOutput())
+            {
+                job->prevSolid_ = appliedSolid_;
+                job->prevStats_ = lastBuildStats_;
+            }
         }
     }
     // The worker thread must not move the reused states, so the vector gets its full size here.
@@ -1455,6 +1478,22 @@ void CsgRoot::ExecuteBuildJob(unsigned threadIndex, WorkQueue* queue, const std:
         if (job->resultSolid_)
             solid = job->resultSolid_.Get();
         const long long booleanUSec = timer.GetUSec(true);
+
+        if (job->prevSolid_ && solid == job->prevSolid_.Get())
+        {
+            // Same final solid as the applied build: the output stages give the same result.
+            job->unchangedOutput_ = true;
+            job->stats_ = job->prevStats_;
+            job->stats_.foldSteps_ = job->operands_.size() - job->reusedOperands_;
+            job->stats_.operandCount_ = static_cast<unsigned>(job->operands_.size());
+            job->stats_.booleanMs_ = static_cast<float>(booleanUSec) * 0.001f;
+            job->stats_.triangulateMs_ = 0.0f;
+            job->stats_.buildModelMs_ = 0.0f;
+            job->stats_.outputSkipped_ = true;
+            queue->PostDelayedTaskForMainThread([job](unsigned, WorkQueue*) mutable
+            { ApplyBuildJobResultOnMainThread(job, nullptr); });
+            return;
+        }
 
         CsgModelCheck check;
         if (solid && solid->FaceCount() != 0)
@@ -1555,11 +1594,26 @@ void CsgRoot::ApplyBuildJobResultOnMainThread(
         return;
     }
 
+    // The worker skipped the output stages. A cache or mode change during the job makes the skip unsafe: build again.
+    const bool skipOutput = job->unchangedOutput_;
+    if (skipOutput
+        && (root->appliedSolid_ != job->prevSolid_ || !root->HasShownOutput() || !root->autoApplyResults_ || !root->pendingResults_.empty()
+            || reloaded))
+    {
+        root->UpdateWatchedModels(nullptr);
+        root->rebuildDirty_ = true;
+        root->Rebuild();
+        return;
+    }
+
     ResourceRefList materials;
     ea::vector<unsigned> components;
     SharedPtr<Model> renderableModel;
     HiresTimer buildModelTimer;
-    if (!triangulated)
+    if (skipOutput)
+    {
+    }
+    else if (!triangulated)
     {
         // Triangulation failed or resulted in empty output.
         renderableModel = MakeShared<Model>(root->context_);
@@ -1614,9 +1668,16 @@ void CsgRoot::ApplyBuildJobResultOnMainThread(
         root->UpdateWatchedModels(nullptr);
     }
 
-    if (root->autoApplyResults_)
+    if (skipOutput)
+    {
+        root->lastBuildStats_ = job->stats_;
+    }
+    else if (root->autoApplyResults_)
     {
         root->ApplyResultToOutput(renderableModel, materials);
+        // The solid that the worker compares: the output shows it only for a valid result.
+        if (job->stats_.valid_ && triangulated)
+            root->appliedSolid_ = job->resultSolid_ ? job->resultSolid_ : job->stepSolids_.back();
         root->lastBuildStats_ = job->stats_;
         root->lastGeometryComponents_ = ea::move(components);
         root->SetPickTable(renderableModel, ea::move(job->pickTable_));

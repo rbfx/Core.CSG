@@ -7346,6 +7346,149 @@ TEST_CASE("A subtract procedural brush owns the carved wall and its material sho
     CHECK(ea::find(names.begin(), names.end(), ea::string("Materials/Carve.xml")) != names.end());
 }
 
+TEST_CASE("CsgRoot skips the output update when the final solid does not change", "[root]")
+{
+    auto context = MakeCsgTestContext();
+    auto* workQueue = context->GetSubsystem<WorkQueue>();
+    AddBoxModel(context, "Csg/BoxA.mdl", Vector3::ONE);
+    AddBoxModel(context, "Csg/BoxB.mdl", Vector3::ONE);
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+
+    CsgRoot* root = MakeBoxRoot(scene, "Skip");
+    CsgBrush* cut = AddBoxBrush(root, "Cut", Vector3(1.0f, 1.0f, 1.0f), CsgOperation::DifferenceAB);
+    root->Rebuild();
+    REQUIRE(RunUntilOutput(root, workQueue, 1000));
+    const unsigned cutIndices = CountIndices(GetOutput(root)->GetModel());
+    CHECK(cutIndices > 36);
+    CHECK_FALSE(root->GetLastBuildStats().outputSkipped_);
+
+    // The first disjoint move changes the output: the cut disappears.
+    cut->GetNode()->SetPosition(Vector3(10.0f, 10.0f, 10.0f));
+    root->Rebuild();
+    RunFrames(root, workQueue, 60);
+    CHECK(CountIndices(GetOutput(root)->GetModel()) == 36);
+    CHECK_FALSE(root->GetLastBuildStats().outputSkipped_);
+
+    // The second disjoint move keeps the solid, so the output stays the same object.
+    Model* model = GetOutput(root)->GetModel();
+    cut->GetNode()->SetPosition(Vector3(12.0f, 10.0f, 10.0f));
+    root->Rebuild();
+    RunFrames(root, workQueue, 60);
+    CHECK(root->GetLastBuildStats().outputSkipped_);
+    CHECK(GetOutput(root)->GetModel() == model);
+    CHECK(CountIndices(model) == 36);
+    CHECK(root->GetLastBuildStats().operandCount_ == 1);
+    CHECK(root->GetLastBuildStats().foldSteps_ == 1);
+
+    // The pick table still hits the base surface.
+    const CsgPickHit hit = root->Pick(Vector3(0.1f, 0.1f, 5.0f), Vector3(0.0f, 0.0f, -1.0f));
+    CHECK(hit.hit_);
+    CHECK(hit.position_.z_ == Catch::Approx(1.0f).margin(1e-3f));
+
+    // The caches stay consistent: a move into the base cuts the corner.
+    cut->GetNode()->SetPosition(Vector3(1.0f, 1.0f, 1.0f));
+    root->Rebuild();
+    RunFrames(root, workQueue, 60);
+    CHECK_FALSE(root->GetLastBuildStats().outputSkipped_);
+    CHECK(CountIndices(GetOutput(root)->GetModel()) == cutIndices);
+}
+
+TEST_CASE("CsgRoot does not skip the output update when a disjoint brush starts to change the solid", "[root]")
+{
+    auto context = MakeCsgTestContext();
+    auto* workQueue = context->GetSubsystem<WorkQueue>();
+    AddBoxModel(context, "Csg/BoxA.mdl", Vector3::ONE);
+    AddBoxModel(context, "Csg/BoxB.mdl", Vector3::ONE);
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+
+    for (const CsgOperation operation : {CsgOperation::DifferenceAB, CsgOperation::Union})
+    {
+        CsgRoot* root = MakeBoxRoot(scene, "NoSkip");
+        CsgBrush* brush = AddBoxBrush(root, "Brush", Vector3(10.0f, 10.0f, 10.0f), operation);
+        root->Rebuild();
+        REQUIRE(RunUntilOutput(root, workQueue, 1000));
+
+        // A moved disjoint brush: a union changes the output, a difference does not need a new model.
+        brush->GetNode()->SetPosition(Vector3(12.0f, 10.0f, 10.0f));
+        root->Rebuild();
+        RunFrames(root, workQueue, 60);
+        CHECK(root->GetLastBuildStats().outputSkipped_ == (operation == CsgOperation::DifferenceAB));
+
+        // The brush overlaps the base now: the output changes.
+        brush->GetNode()->SetPosition(Vector3(1.0f, 1.0f, 1.0f));
+        root->Rebuild();
+        RunFrames(root, workQueue, 60);
+        CHECK_FALSE(root->GetLastBuildStats().outputSkipped_);
+        CHECK(CountIndices(GetOutput(root)->GetModel()) > 36);
+    }
+}
+
+TEST_CASE("CsgRoot does not skip the output update after a stale result showed another solid", "[root]")
+{
+    auto context = MakeCsgTestContext();
+    auto* workQueue = context->GetSubsystem<WorkQueue>();
+    AddBoxModel(context, "Csg/BoxA.mdl", Vector3::ONE);
+    AddBoxModel(context, "Csg/BoxB.mdl", Vector3::ONE);
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+
+    CsgRoot* root = MakeBoxRoot(scene, "Stale");
+    CsgBrush* brush = AddBoxBrush(root, "Cut", Vector3(10.0f, 10.0f, 10.0f), CsgOperation::DifferenceAB);
+    root->Rebuild();
+    REQUIRE(RunUntilOutput(root, workQueue, 1000));
+    RunFrames(root, workQueue, 10);
+    CHECK(CountIndices(GetOutput(root)->GetModel()) == 36);
+
+    // The brush overlaps the base in build B. The hook of B moves it away: B is stale and the root is dirty.
+    // The test work queue runs the job on the main thread, so the hook can change the scene.
+    TestBuildHookGuard guard;
+    CsgRoot::SetTestBuildHook([brush] { brush->GetNode()->SetPosition(Vector3(12.0f, 10.0f, 10.0f)); });
+    brush->GetNode()->SetPosition(Vector3(1.0f, 1.0f, 1.0f));
+    root->Rebuild();
+    RunFrames(root, workQueue, 120);
+
+    // The output must match a full build with the brush at the final position.
+    CHECK_FALSE(root->GetLastBuildStats().outputSkipped_);
+    CHECK(CountIndices(GetOutput(root)->GetModel()) == 36);
+    const CsgPickHit hit = root->Pick(Vector3(0.9f, 0.9f, 5.0f), Vector3(0.0f, 0.0f, -1.0f));
+    CHECK(hit.hit_);
+    CHECK(hit.position_.z_ == Catch::Approx(1.0f).margin(1e-3f));
+}
+
+TEST_CASE("CsgRoot restores a deleted result node when the rebuild gives the same solid", "[root]")
+{
+    auto context = MakeCsgTestContext();
+    auto* workQueue = context->GetSubsystem<WorkQueue>();
+    AddBoxModel(context, "Csg/BoxA.mdl", Vector3::ONE);
+    AddBoxModel(context, "Csg/BoxB.mdl", Vector3::ONE);
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+
+    CsgRoot* root = MakeBoxRoot(scene, "Deleted");
+    CsgBrush* brush = AddBoxBrush(root, "Cut", Vector3(10.0f, 10.0f, 10.0f), CsgOperation::DifferenceAB);
+    root->Rebuild();
+    REQUIRE(RunUntilOutput(root, workQueue, 1000));
+    brush->GetNode()->SetPosition(Vector3(12.0f, 10.0f, 10.0f));
+    root->Rebuild();
+    RunFrames(root, workQueue, 60);
+    REQUIRE(GetOutput(root));
+
+    // An external delete of the result node. The next disjoint move gives the same solid.
+    root->GetResultNode()->Remove();
+    brush->GetNode()->SetPosition(Vector3(14.0f, 10.0f, 10.0f));
+    root->Rebuild();
+    RunFrames(root, workQueue, 60);
+
+    REQUIRE(root->GetResultModel());
+    REQUIRE(root->GetResultModel()->GetModel());
+    CHECK(CountIndices(root->GetResultModel()->GetModel()) == 36);
+    const CsgPickHit hit = root->Pick(Vector3(0.9f, 0.9f, 5.0f), Vector3(0.0f, 0.0f, -1.0f));
+    CHECK(hit.hit_);
+    CHECK(hit.position_.z_ == Catch::Approx(1.0f).margin(1e-3f));
+}
+
 TEST_CASE("CsgRoot setters and attributes reject NaN and clamp the range", "[root]")
 {
     auto context = MakeCsgTestContext();

@@ -67,6 +67,9 @@ struct CsgBuildStats
     /// no duplicate triangle and no degenerate triangle, and its volume is positive. An empty result is valid.
     /// The root does not cache the solid of an invalid result. The output model still shows the result.
     bool valid_{};
+    /// True if the final solid was the same as in the last applied build. The build then skipped the triangulation
+    /// and the output update. The other values are those of the last applied build.
+    bool outputSkipped_{};
 };
 
 /// Triangles of an applied result with the source of each triangle. The pick uses it.
@@ -324,6 +327,8 @@ private:
     void UpdateResultEnabled();
     /// Remove the result node from the node of the root.
     void RemoveResultNode();
+    /// True if the result node is a child of the root and its model component has a model.
+    bool HasShownOutput() const;
     /// Make, update or remove the collision components of the result node. They follow the applied model.
     void UpdateResultCollision();
     void UpdateSubscriptions();
@@ -391,6 +396,8 @@ private:
     /// True after the root applied the result of a build that did not fail.
     bool hasAppliedBuild_{};
 
+    /// Final solid that the output shows. Null if the output shows anything else. The output skip uses it.
+    SharedPtr<const CsgSolid> appliedSolid_;
     /// Final solid of the last applied build, after the shell filter. Bake uses it.
     SharedPtr<const CsgSolid> cachedSolid_;
     /// Base solid of the last applied build.
