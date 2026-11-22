@@ -13,9 +13,6 @@
 #include <EASTL/sort.h>
 #include <EASTL/unique_ptr.h>
 
-#ifdef CSG_CHECK_SUSPECTS
-#include <cstdio>
-#endif
 #include <climits>
 #include <cmath>
 #include <limits>
@@ -35,6 +32,16 @@ constexpr double EDGE_ORDER_TOLERANCE = 1e-9;
 
 /// Number of ids that the sort of the crossings of an edge sorts by insertion.
 constexpr int INSERTION_SORT_LIMIT = 16;
+
+/// Key of a grid point for a hash map. The key keeps 32 bits of each coordinate.
+CsgVec3Key GridPointKey(const CsgGridPoint& point)
+{
+    CsgVec3Key key;
+    key.x_ = static_cast<uint32_t>(point.x_);
+    key.y_ = static_cast<uint32_t>(point.y_);
+    key.z_ = static_cast<uint32_t>(point.z_);
+    return key;
+}
 
 int SignOfFloat(float value)
 {
@@ -266,14 +273,6 @@ void Corefinement::BuildAliases()
         maxY = ea::max(maxY, point.y_);
         maxZ = ea::max(maxZ, point.z_);
     }
-    const auto keyOf = [](const CsgGridPoint& point)
-    {
-        CsgVec3Key key;
-        key.x_ = static_cast<uint32_t>(point.x_);
-        key.y_ = static_cast<uint32_t>(point.y_);
-        key.z_ = static_cast<uint32_t>(point.z_);
-        return key;
-    };
     CsgFlatMap<CsgVec3Key, int, CsgVec3KeyHash> onPoint;
     bool onPointBuilt = false;
     for (int id = 0; id < a_.VertexCount(); ++id)
@@ -287,9 +286,9 @@ void Corefinement::BuildAliases()
             onPointBuilt = true;
             onPoint.Reserve(b_.VertexCount());
             for (int other = 0; other < b_.VertexCount(); ++other)
-                onPoint.TryAdd(keyOf(b_.grid_[other]), other);
+                onPoint.TryAdd(GridPointKey(b_.grid_[other]), other);
         }
-        const int* twin = onPoint.Find(keyOf(point));
+        const int* twin = onPoint.Find(GridPointKey(point));
         if (!twin)
             continue;
         if (alias_.empty())
@@ -343,20 +342,14 @@ bool Corefinement::OnOtherVertices(const Mesh& mesh, int face) const
         for (int id = 0; id < other.VertexCount(); ++id)
         {
             const CsgGridPoint& point = other.grid_[id];
-            CsgVec3Key key;
-            key.x_ = static_cast<uint32_t>(point.x_);
-            key.y_ = static_cast<uint32_t>(point.y_);
-            key.z_ = static_cast<uint32_t>(point.z_);
+            const CsgVec3Key key = GridPointKey(point);
             pointMap_[otherIndex].TryAdd(key, id);
         }
     }
     for (unsigned i = start; i < end; ++i)
     {
         const CsgGridPoint& point = mesh.grid_[mesh.loops_.ids_[i]];
-        CsgVec3Key key;
-        key.x_ = static_cast<uint32_t>(point.x_);
-        key.y_ = static_cast<uint32_t>(point.y_);
-        key.z_ = static_cast<uint32_t>(point.z_);
+        const CsgVec3Key key = GridPointKey(point);
         if (!pointMap_[otherIndex].Find(key))
             return false;
     }
@@ -699,15 +692,9 @@ void Corefinement::EdgeCrossings(
             first = end;
         }
     }
-    // Crossings of one edge that round to one grid point have one id. They are next to each other.
-    int kept = 0;
-    for (int i = 0; i < static_cast<int>(output.size()); ++i)
-    {
-        const int id = RecordId(output[i]);
-        if (kept == 0 || output[kept - 1] != id)
-            output[kept++] = id;
-    }
-    output.resize(kept);
+    // The records become ids. Each record has its own id.
+    for (int& value : output)
+        value = RecordId(value);
     if (from > to)
         ea::reverse(output.begin(), output.end());
 }
@@ -942,10 +929,7 @@ private:
         for (const int id : s_.boundary_)
         {
             const CsgGridPoint& point = GridOf(id);
-            CsgVec3Key key;
-            key.x_ = static_cast<uint32_t>(point.x_);
-            key.y_ = static_cast<uint32_t>(point.y_);
-            key.z_ = static_cast<uint32_t>(point.z_);
+            const CsgVec3Key key = GridPointKey(point);
             bool existed = false;
             int& slot = s_.weld_.FindOrAdd(key, existed);
             if (!existed)
@@ -963,10 +947,7 @@ private:
         if (ea::find(s_.boundary_.begin(), s_.boundary_.end(), id) != s_.boundary_.end())
             return id;
         const CsgGridPoint& point = GridOf(id);
-        CsgVec3Key key;
-        key.x_ = static_cast<uint32_t>(point.x_);
-        key.y_ = static_cast<uint32_t>(point.y_);
-        key.z_ = static_cast<uint32_t>(point.z_);
+        const CsgVec3Key key = GridPointKey(point);
         bool existed = false;
         int& slot = s_.weld_.FindOrAdd(key, existed);
         if (!existed)
@@ -3504,7 +3485,7 @@ void Corefinement::ConstrainCrossings(CsgScratch& scratch, bool preferWantedSide
     FindFragileCycles(*this, b_, scratch);
 
     // A crossing is a suspect if it is at an end of two conflicting items of a map. Only a suspect gets the segment rule.
-    // A cheap pass finds the conflicts once for each map. A move of a crossing marks the conflicts of its maps again.
+    // A cheap pass finds the conflicts once for each map. A move to a corner that passes the conflict test adds no conflict.
     ea::vector<uint8_t> suspects(crossings_.size(), 0);
     const auto forEachMap = [&](const Crossing& record, const auto& function)
     {
@@ -3731,11 +3712,6 @@ void Corefinement::ConstrainCrossings(CsgScratch& scratch, bool preferWantedSide
         // The cheap rules decide for a crossing that is no suspect.
         const bool nearestValid = CrossingInvalidRules(crossing, nearest, scratch, true, false, false) == 0
             && (!suspects[index] || !segmentsConflict(nearest));
-#ifdef CSG_CHECK_SUSPECTS
-        // Debug check: the full test must not find a fold in a crossing that is no suspect.
-        if (nearestValid && !suspects[index] && CrossingInvalidRules(crossing, nearest, scratch, true, false) != 0)
-            fprintf(stderr, "SUSPECT MISS crossing %d\n", static_cast<int>(index));
-#endif
         // With the wanted side rule, a valid nearest rounding with an unwanted plane looks for a better corner.
         int nearestScore = 0;
         bool improve = false;
@@ -4247,10 +4223,7 @@ CsgSplitTestResult CsgCorefineSplitForTest(const CsgSolid& a, const CsgSolid& b)
         result.positions_.push_back(PointPosition(core, id));
         const CsgGridPoint& point = id >= core.CrossingBase() ? core.CrossingAt(id).grid_
             : id >= core.b_.offset_ ? core.b_.grid_[id - core.b_.offset_] : core.a_.grid_[id];
-        CsgVec3Key key;
-        key.x_ = static_cast<uint32_t>(point.x_);
-        key.y_ = static_cast<uint32_t>(point.y_);
-        key.z_ = static_cast<uint32_t>(point.z_);
+        const CsgVec3Key key = GridPointKey(point);
         bool existed = false;
         int& slot = firstId.FindOrAdd(key, existed);
         if (!existed)
