@@ -311,9 +311,10 @@ void CsgRoot::RegisterObject(Context* context)
 {
     context->AddFactoryReflection<CsgRoot>(Category_Scene);
 
-    URHO3D_ATTRIBUTE("Deferred Delay Sec", float, deferredDelaySec_, 0.1f, AM_DEFAULT);
-    URHO3D_ATTRIBUTE("Epsilon", float, epsilon_, CSG_DEFAULT_EPSILON, AM_DEFAULT);
-    URHO3D_ATTRIBUTE("Min Component Volume Fraction", float, minComponentVolumeFraction_, 0.0f, AM_DEFAULT);
+    URHO3D_ACCESSOR_ATTRIBUTE("Deferred Delay Sec", GetDeferredDelaySec, SetDeferredDelaySec, float, 0.1f, AM_DEFAULT);
+    URHO3D_ACCESSOR_ATTRIBUTE("Epsilon", GetEpsilon, SetEpsilon, float, CSG_DEFAULT_EPSILON, AM_DEFAULT);
+    URHO3D_ACCESSOR_ATTRIBUTE("Min Component Volume Fraction", GetMinComponentVolumeFraction,
+        SetMinComponentVolumeFraction, float, 0.0f, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Generate Collision", GetGenerateCollision, SetGenerateCollision, bool, false, AM_DEFAULT);
     URHO3D_ACCESSOR_ATTRIBUTE("Collision Static Body", GetCollisionStaticBody, SetCollisionStaticBody, bool, true, AM_DEFAULT);
     URHO3D_COPY_BASE_ATTRIBUTES(CsgComponent);
@@ -441,7 +442,10 @@ void CsgRoot::OnMaterialsChanged()
 
 void CsgRoot::SetDeferredDelaySec(float value)
 {
-    deferredDelaySec_ = ea::max(0.0f, value);
+    // A scene file can hold any value. The setter ignores NaN and infinity and limits the delay to one hour.
+    if (!std::isfinite(value))
+        return;
+    deferredDelaySec_ = ea::clamp(value, 0.0f, 3600.0f);
 }
 
 void CsgRoot::SetEpsilon(float value)
@@ -452,12 +456,16 @@ void CsgRoot::SetEpsilon(float value)
 
 void CsgRoot::SetMinComponentVolumeFraction(float value)
 {
+    if (!std::isfinite(value))
+        return;
     minComponentVolumeFraction_ = ea::clamp(value, 0.0f, 1.0f);
     RequestRebuild();
 }
 
 void CsgRoot::RequestRebuild()
 {
+    if (!std::isfinite(value))
+        return;
     MarkRebuildRequested();
 
     ScheduleDeferredRebuild();

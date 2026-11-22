@@ -13,6 +13,7 @@
 
 #include <catch2/catch_amalgamated.hpp>
 
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <thread>
@@ -1856,4 +1857,19 @@ TEST_CASE("Drop small components returns an open solid unchanged", "[solid]")
     unsigned dropped = 99;
     CHECK(CsgSolid::DropSmallComponents(solid, 0.5, &dropped) == solid);
     CHECK(dropped == 0);
+}
+
+TEST_CASE("Solid with a tiny epsilon builds fast and keeps the face count", "[solid][welder]")
+{
+    ea::vector<CsgPolygon> polygons;
+    for (int i = 0; i < 1500; ++i)
+        Append(polygons, MakeBoxPolygons(Vector3(i * 2.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 0.0f), 1));
+
+    const CsgSolid sane(polygons, 1e-4f);
+    const auto start = std::chrono::steady_clock::now();
+    const CsgSolid tiny(polygons, 1e-12f);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+
+    CHECK(tiny.FaceCount() == sane.FaceCount());
+    CHECK(seconds < 5.0);
 }

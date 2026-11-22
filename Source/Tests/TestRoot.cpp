@@ -7342,3 +7342,28 @@ TEST_CASE("A subtract procedural brush owns the carved wall and its material sho
     const auto& names = GetOutput(root)->GetMaterialsAttr().names_;
     CHECK(ea::find(names.begin(), names.end(), ea::string("Materials/Carve.xml")) != names.end());
 }
+
+TEST_CASE("CsgRoot setters and attributes reject NaN and clamp the range", "[root]")
+{
+    auto context = MakeCsgTestContext();
+    AddBoxModel(context, "Csg/BoxA.mdl", Vector3::ONE);
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+    CsgRoot* root = MakeBoxRoot(scene, "Clamp");
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float delay = root->GetDeferredDelaySec();
+
+    root->SetAttribute("Deferred Delay Sec", Variant(nan));
+    root->SetAttribute("Epsilon", Variant(nan));
+    root->SetAttribute("Min Component Volume Fraction", Variant(nan));
+    CHECK(root->GetDeferredDelaySec() == delay);
+    CHECK(root->GetEpsilon() == CSG_DEFAULT_EPSILON);
+    CHECK(root->GetMinComponentVolumeFraction() == 0.0f);
+
+    root->SetAttribute("Min Component Volume Fraction", Variant(2.0f));
+    root->SetAttribute("Deferred Delay Sec", Variant(1e30f));
+    root->SetAttribute("Epsilon", Variant(-1.0f));
+    CHECK(root->GetMinComponentVolumeFraction() == 1.0f);
+    CHECK(root->GetDeferredDelaySec() == 3600.0f);
+    CHECK(root->GetEpsilon() == 0.0f);
+}

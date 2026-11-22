@@ -1299,7 +1299,8 @@ ea::vector<bool> FindEmptyGroups(ea::span<const unsigned> triangleStart, unsigne
 
 CsgPointWelder::CsgPointWelder(float epsilon, unsigned capacity)
     : epsilon_(epsilon)
-    , inverseCell_(epsilon > 0.0f ? 1.0 / (4.0 * static_cast<double>(epsilon)) : 0.0)
+    // A tiny epsilon must not make one giant cell. The cell is never smaller than one grid step.
+    , inverseCell_(1.0 / (4.0 * std::max(static_cast<double>(epsilon), 1.0 / CsgGridScale)))
 {
     positions_.reserve(capacity);
     if (epsilon > 0.0f)
