@@ -62,8 +62,7 @@ void CsgSphereBrush::SetParams(const CsgSphereParams& params)
 {
     CsgSphereParams sanitized = params;
     CsgSanitizeSphereParams(sanitized);
-    if (sanitized.radius_ == params_.radius_ && sanitized.segments_ == params_.segments_
-        && sanitized.rings_ == params_.rings_ && sanitized.smoothNormals_ == params_.smoothNormals_)
+    if (sanitized == params_)
         return;
 
     params_ = sanitized;

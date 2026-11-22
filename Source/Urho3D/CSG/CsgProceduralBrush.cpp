@@ -115,6 +115,55 @@ void CsgProceduralBrush::MoveBoxFace(
     component = newSize;
 }
 
+void CsgProceduralBrush::GetBoxHandles(
+    ea::vector<CsgShapeHandle>& handles, const Vector3& center, const Vector3 (&faceOffsets)[6])
+{
+    handles.clear();
+    const auto add = [&](unsigned id, const char* name, const Vector3& offset, const Vector3& axis)
+    {
+        CsgShapeHandle handle;
+        handle.id_ = id;
+        handle.name_ = name;
+        handle.kind_ = CsgShapeHandleKind::Axis;
+        handle.position_ = center + offset;
+        handle.axis_ = axis;
+        handle.group_ = id < 6 ? "Face" : "Size";
+        handles.push_back(handle);
+    };
+    add(0, "Left", faceOffsets[0], Vector3::LEFT);
+    add(1, "Right", faceOffsets[1], Vector3::RIGHT);
+    add(2, "Front", faceOffsets[2], Vector3::BACK);
+    add(3, "Back", faceOffsets[3], Vector3::FORWARD);
+    add(4, "Top", faceOffsets[4], Vector3::UP);
+    add(5, "Bottom", faceOffsets[5], Vector3::DOWN);
+    // The size handles sit at the + face handles of the axes X, Y and Z.
+    add(6, "Size X", handles[1].position_ - center, Vector3::RIGHT);
+    add(7, "Size Y", handles[4].position_ - center, Vector3::UP);
+    add(8, "Size Z", handles[3].position_ - center, Vector3::FORWARD);
+}
+
+bool CsgProceduralBrush::MoveBoxHandles(const ea::vector<CsgShapeHandle>& handles, const ea::vector<unsigned>& unique,
+    const Vector3& localDelta, Vector3& size, Vector3& center, float minSize, float maxSize)
+{
+    // The axis index and the face sign of each face handle id.
+    static const unsigned faceAxis[6] = {0, 0, 2, 2, 1, 1};
+    static const float faceSign[6] = {-1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f};
+    for (const unsigned id : unique)
+    {
+        if (id >= handles.size())
+            return false;
+        const float change = localDelta.DotProduct(handles[id].axis_);
+        if (id >= 6)
+        {
+            // A size handle grows the size on its axis by 2 d. The center stays.
+            size.MutableData()[id - 6] += 2.0f * change;
+            continue;
+        }
+        MoveBoxFace(size, center, faceAxis[id], faceSign[id], change, minSize, maxSize);
+    }
+    return true;
+}
+
 bool CsgProceduralBrush::PrepareHandleMove(
     const ea::vector<unsigned>& ids, const Vector3& delta, ea::vector<unsigned>& unique)
 {

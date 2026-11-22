@@ -87,10 +87,7 @@ void CsgRingBrush::SetParams(const CsgRingParams& params)
 {
     CsgRingParams sanitized = params;
     CsgSanitizeRingParams(sanitized);
-    if (sanitized.radius_ == params_.radius_ && sanitized.tubeRadius_ == params_.tubeRadius_
-        && sanitized.segments_ == params_.segments_ && sanitized.tubeSegments_ == params_.tubeSegments_
-        && sanitized.arc_ == params_.arc_ && sanitized.tubeAngle_ == params_.tubeAngle_
-        && sanitized.smoothNormals_ == params_.smoothNormals_)
+    if (sanitized == params_)
         return;
 
     params_ = sanitized;

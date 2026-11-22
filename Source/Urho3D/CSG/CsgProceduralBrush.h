@@ -98,6 +98,28 @@ protected:
     /// The center moves by sign * (size change) / 2 on the axis, so the opposite face stays fixed.
     static void MoveBoxFace(Vector3& size, Vector3& center, unsigned axisIndex, float sign, float change,
         float minSize, float maxSize);
+    /// Fill the list with the 9 handles of a box-shaped bound: the face handles 0 to 5 (Left, Right, Front, Back,
+    /// Top, Bottom) and the size handles 6 to 8. The faceOffsets are the positions of the face handles relative to
+    /// the center. The size handles sit at the + face handles of the axes X, Y and Z.
+    static void GetBoxHandles(ea::vector<CsgShapeHandle>& handles, const Vector3& center, const Vector3 (&faceOffsets)[6]);
+    /// Apply the move of the handles from GetBoxHandles to the size and the center. The ids are unique.
+    /// Return false if an id is not known.
+    static bool MoveBoxHandles(const ea::vector<CsgShapeHandle>& handles, const ea::vector<unsigned>& unique,
+        const Vector3& localDelta, Vector3& size, Vector3& center, float minSize, float maxSize);
+    /// Prepare `Recenter`: give the center of the current parameters and the parameters with the center at the origin.
+    /// Return false if there is nothing to do or the generator does not accept the new parameters.
+    template <class Params>
+    static bool PrepareRecenter(const Params& current, bool (*generate)(const Params&, CsgShapeMesh&),
+        Params& recentered, Vector3& center)
+    {
+        center = current.center_;
+        if (!IsFinite(center) || center.Length() < 1e-6f)
+            return false;
+        recentered = current;
+        recentered.center_ = Vector3::ZERO;
+        CsgShapeMesh mesh;
+        return generate(recentered, mesh);
+    }
 
     /// Sanitize the parameters, mark the mesh dirty and request a rebuild of the root.
     /// A typed setter calls this after it changes a parameter.

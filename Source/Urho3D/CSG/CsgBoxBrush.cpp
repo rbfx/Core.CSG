@@ -117,7 +117,7 @@ void CsgBoxBrush::SetParams(const CsgBoxParams& params)
 {
     CsgBoxParams sanitized = params;
     CsgSanitizeBoxParams(sanitized);
-    if (sanitized.size_ == params_.size_ && sanitized.corners_ == params_.corners_)
+    if (sanitized == params_)
         return;
 
     params_ = sanitized;
@@ -220,7 +220,7 @@ bool CsgBoxBrush::MoveHandles(const ea::vector<unsigned>& ids, const Vector3& lo
     if (!PrepareHandleMove(ids, localDelta, unique))
         return false;
 
-    const Vector3 size = VectorMax(params_.size_, Vector3::ONE * CsgBoxParams::MinSize);
+    const Vector3 size = params_.size_;
     CsgBoxParams params = params_;
     // A corner or edge handle moves its corners by the delta. A corner moves once, also if two
     // handles name it. A face handle adds its axis move on top.
@@ -294,7 +294,7 @@ bool CsgBoxBrush::Recenter(Vector3& localOffset)
     if (!IsFinite(center) || center.Length() < 1e-6f)
         return false;
 
-    const Vector3 size = VectorMax(params_.size_, Vector3::ONE * CsgBoxParams::MinSize);
+    const Vector3 size = params_.size_;
     CsgBoxParams params = params_;
     for (Vector3& corner : params.corners_)
         corner -= center / size;

@@ -76,12 +76,6 @@ void CsgArchBrush::SetCenter(const Vector3& center)
 namespace
 {
 
-bool AreArchParamsEqual(const CsgArchParams& a, const CsgArchParams& b)
-{
-    return a.radius_ == b.radius_ && a.thickness_ == b.thickness_ && a.depth_ == b.depth_ && a.arc_ == b.arc_
-        && a.segments_ == b.segments_ && a.center_ == b.center_;
-}
-
 /// The end angle of the arc in radians.
 double GetArchEndAngle(float arc) { return (90.0 + arc * 0.5) * (M_PI / 180.0); }
 
@@ -94,7 +88,7 @@ void CsgArchBrush::SetParams(const CsgArchParams& params)
 {
     CsgArchParams sanitized = params;
     CsgSanitizeArchParams(sanitized);
-    if (AreArchParamsEqual(sanitized, params_))
+    if (sanitized == params_)
         return;
 
     params_ = sanitized;
@@ -187,7 +181,7 @@ bool CsgArchBrush::MoveHandles(const ea::vector<unsigned>& ids, const Vector3& l
         || !std::isfinite(params.depth_) || !std::isfinite(params.arc_) || !IsFinite(params.center_))
         return false;
     CsgSanitizeArchParams(params);
-    if (AreArchParamsEqual(params, params_))
+    if (params == params_)
         return false;
     CsgShapeMesh mesh;
     if (!CsgGenerateArch(params, mesh))
@@ -199,13 +193,9 @@ bool CsgArchBrush::MoveHandles(const ea::vector<unsigned>& ids, const Vector3& l
 
 bool CsgArchBrush::Recenter(Vector3& localOffset)
 {
-    const Vector3 center = params_.center_;
-    if (!IsFinite(center) || center.Length() < 1e-6f)
-        return false;
-    CsgArchParams params = params_;
-    params.center_ = Vector3::ZERO;
-    CsgShapeMesh mesh;
-    if (!CsgGenerateArch(params, mesh))
+    CsgArchParams params;
+    Vector3 center;
+    if (!PrepareRecenter(params_, &CsgGenerateArch, params, center))
         return false;
 
     SetParams(params);

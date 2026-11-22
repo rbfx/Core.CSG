@@ -51,50 +51,26 @@ void CsgStairsBrush::SetParams(const CsgStairsParams& params)
 {
     CsgStairsParams sanitized = params;
     CsgSanitizeStairsParams(sanitized);
-    if (sanitized.size_ == params_.size_ && sanitized.center_ == params_.center_ && sanitized.steps_ == params_.steps_)
+    if (sanitized == params_)
         return;
 
     params_ = sanitized;
     OnParametersChanged();
 }
 
-namespace
-{
-
-/// The axis index and the face sign of each handle id.
-const unsigned StairsHandleAxis[6] = {0, 0, 2, 2, 1, 1};
-const float StairsHandleSign[6] = {-1.0f, 1.0f, -1.0f, 1.0f, 1.0f, -1.0f};
-
-} // namespace
-
 void CsgStairsBrush::GetHandles(ea::vector<CsgShapeHandle>& handles) const
 {
-    handles.clear();
     const Vector3 h = params_.size_ * 0.5f;
-    const Vector3& c = params_.center_;
-
-    const auto add = [&](unsigned id, const char* name, const Vector3& offset, const Vector3& axis)
-    {
-        CsgShapeHandle handle;
-        handle.id_ = id;
-        handle.name_ = name;
-        handle.kind_ = CsgShapeHandleKind::Axis;
-        handle.position_ = c + offset;
-        handle.axis_ = axis;
-        handle.group_ = id < 6 ? "Face" : "Size";
-        handles.push_back(handle);
-    };
     const float steps = static_cast<float>(params_.steps_);
-    add(0, "Left", Vector3(-h.x_, 0.0f, 0.0f), Vector3::LEFT);
-    add(1, "Right", Vector3(h.x_, 0.0f, 0.0f), Vector3::RIGHT);
-    add(2, "Front", Vector3(0.0f, -h.y_ + h.y_ / steps, -h.z_), Vector3::BACK);
-    add(3, "Back", Vector3(0.0f, 0.0f, h.z_), Vector3::FORWARD);
-    add(4, "Top", Vector3(0.0f, h.y_, h.z_ - h.z_ / steps), Vector3::UP);
-    add(5, "Bottom", Vector3(0.0f, -h.y_, 0.0f), Vector3::DOWN);
-    // The size handles sit at the + face handles of the axes X, Y and Z.
-    add(6, "Size X", handles[1].position_ - c, Vector3::RIGHT);
-    add(7, "Size Y", handles[4].position_ - c, Vector3::UP);
-    add(8, "Size Z", handles[3].position_ - c, Vector3::FORWARD);
+    const Vector3 faceOffsets[6] = {
+        Vector3(-h.x_, 0.0f, 0.0f),
+        Vector3(h.x_, 0.0f, 0.0f),
+        Vector3(0.0f, -h.y_ + h.y_ / steps, -h.z_),
+        Vector3(0.0f, 0.0f, h.z_),
+        Vector3(0.0f, h.y_, h.z_ - h.z_ / steps),
+        Vector3(0.0f, -h.y_, 0.0f),
+    };
+    GetBoxHandles(handles, params_.center_, faceOffsets);
 }
 
 void CsgStairsBrush::GetHandleGroups(ea::vector<ea::string>& groups) const
@@ -111,26 +87,14 @@ bool CsgStairsBrush::MoveHandles(const ea::vector<unsigned>& ids, const Vector3&
     ea::vector<CsgShapeHandle> handles;
     GetHandles(handles);
     CsgStairsParams params = params_;
-    for (const unsigned id : unique)
-    {
-        if (id >= handles.size())
-            return false;
-        if (id >= 6)
-        {
-            // A size handle grows the size on its axis by 2 d. The center stays.
-            const unsigned axisIndex = id - 6;
-            params.size_.MutableData()[axisIndex] += 2.0f * localDelta.DotProduct(handles[id].axis_);
-            continue;
-        }
-        const float change = localDelta.DotProduct(handles[id].axis_);
-        MoveBoxFace(params.size_, params.center_, StairsHandleAxis[id], StairsHandleSign[id], change,
-            CsgStairsParams::MinSize, CsgStairsParams::MaxSize);
-    }
+    if (!MoveBoxHandles(handles, unique, localDelta, params.size_, params.center_, CsgStairsParams::MinSize,
+            CsgStairsParams::MaxSize))
+        return false;
 
     if (!IsFinite(params.size_) || !IsFinite(params.center_))
         return false;
     CsgSanitizeStairsParams(params);
-    if (params.size_ == params_.size_ && params.center_ == params_.center_)
+    if (params == params_)
         return false;
     CsgShapeMesh mesh;
     if (!CsgGenerateStairs(params, mesh))
@@ -142,13 +106,9 @@ bool CsgStairsBrush::MoveHandles(const ea::vector<unsigned>& ids, const Vector3&
 
 bool CsgStairsBrush::Recenter(Vector3& localOffset)
 {
-    const Vector3 center = params_.center_;
-    if (!IsFinite(center) || center.Length() < 1e-6f)
-        return false;
-    CsgStairsParams params = params_;
-    params.center_ = Vector3::ZERO;
-    CsgShapeMesh mesh;
-    if (!CsgGenerateStairs(params, mesh))
+    CsgStairsParams params;
+    Vector3 center;
+    if (!PrepareRecenter(params_, &CsgGenerateStairs, params, center))
         return false;
 
     SetParams(params);

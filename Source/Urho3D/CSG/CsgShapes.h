@@ -103,6 +103,12 @@ struct CsgBoxParams
     Vector3 size_{Vector3::ONE};
     ea::array<Vector3, 8> corners_{GetDefaultCorner(0), GetDefaultCorner(1), GetDefaultCorner(2), GetDefaultCorner(3),
         GetDefaultCorner(4), GetDefaultCorner(5), GetDefaultCorner(6), GetDefaultCorner(7)};
+
+    bool operator==(const CsgBoxParams& rhs) const
+    {
+        return size_ == rhs.size_ && corners_ == rhs.corners_;
+    }
+    bool operator!=(const CsgBoxParams& rhs) const { return !(*this == rhs); }
 };
 
 /// Clamp each size component to [MinSize, MaxSize] and each corner component to [-MaxCorner, MaxCorner].
@@ -142,6 +148,12 @@ struct CsgSphereParams
     int rings_{12};
     /// True: normals follow the ellipsoid. False: each triangle has a flat normal.
     bool smoothNormals_{true};
+
+    bool operator==(const CsgSphereParams& rhs) const
+    {
+        return radius_ == rhs.radius_ && segments_ == rhs.segments_ && rings_ == rhs.rings_ && smoothNormals_ == rhs.smoothNormals_;
+    }
+    bool operator!=(const CsgSphereParams& rhs) const { return !(*this == rhs); }
 };
 
 /// Clamp the radii to [MinRadius, MaxRadius], the segments to [3, 128] and the rings to [2, 64].
@@ -278,6 +290,12 @@ struct CsgRingParams
     float tubeAngle_{0.0f};
     /// True: normals follow the tube. False: each triangle has a flat normal.
     bool smoothNormals_{true};
+
+    bool operator==(const CsgRingParams& rhs) const
+    {
+        return radius_ == rhs.radius_ && tubeRadius_ == rhs.tubeRadius_ && segments_ == rhs.segments_ && tubeSegments_ == rhs.tubeSegments_ && arc_ == rhs.arc_ && tubeAngle_ == rhs.tubeAngle_ && smoothNormals_ == rhs.smoothNormals_;
+    }
+    bool operator!=(const CsgRingParams& rhs) const { return !(*this == rhs); }
 };
 
 /// Clamp the radius to [0.01, 16384], each tube radius to [0.005, 16384], the segments to [3, 128],
@@ -328,6 +346,12 @@ struct CsgWedgeParams
     Vector3 size_{Vector3::ONE};
     /// The center of the bounding box in the local space of the brush.
     Vector3 center_{Vector3::ZERO};
+
+    bool operator==(const CsgWedgeParams& rhs) const
+    {
+        return size_ == rhs.size_ && center_ == rhs.center_;
+    }
+    bool operator!=(const CsgWedgeParams& rhs) const { return !(*this == rhs); }
 };
 
 /// Clamp each size component to [0.001, 16384] and each center component to [-16384, 16384].
@@ -365,6 +389,12 @@ struct CsgStairsParams
     Vector3 center_{Vector3::ZERO};
     /// The number of steps.
     int steps_{5};
+
+    bool operator==(const CsgStairsParams& rhs) const
+    {
+        return size_ == rhs.size_ && center_ == rhs.center_ && steps_ == rhs.steps_;
+    }
+    bool operator!=(const CsgStairsParams& rhs) const { return !(*this == rhs); }
 };
 
 /// Clamp each size component to [0.001, 16384], each center component to [-16384, 16384] and the steps to [1, 64].
@@ -421,6 +451,12 @@ struct CsgArchParams
     int segments_{16};
     /// The center of the curves in the local space of the brush.
     Vector3 center_{Vector3::ZERO};
+
+    bool operator==(const CsgArchParams& rhs) const
+    {
+        return radius_ == rhs.radius_ && thickness_ == rhs.thickness_ && depth_ == rhs.depth_ && arc_ == rhs.arc_ && segments_ == rhs.segments_ && center_ == rhs.center_;
+    }
+    bool operator!=(const CsgArchParams& rhs) const { return !(*this == rhs); }
 };
 
 /// Clamp each radius to [0.01, 16384], the thickness to [0.005, max(radius.x, radius.y)], the depth to
