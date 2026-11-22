@@ -569,6 +569,33 @@ TEST_CASE("Boolean of two boxes that touch on a face, an edge or a corner", "[bo
     CHECK(cornerCount == 8);
 }
 
+// Two boxes meet along one edge. The union has four triangles at the edge and BuildEdgeTriangles keeps two.
+// A small brush crosses the edge. The volumes must stay exact, and the cut parts must be closed.
+TEST_CASE("Boolean of a union with a non-manifold edge and a brush that crosses the edge", "[boolean][classify]")
+{
+    const auto a = MakeBox(Vector3::ZERO, 1);
+    const auto b = MakeBox(Vector3(2.0f, 2.0f, 0.0f), 2);
+    const auto pair = Run(a, b, CsgOperation::Union);
+    const double volumePair = Volume(pair);
+    REQUIRE(volumePair == Catch::Approx(16.0).margin(VOLUME_TOLERANCE));
+
+    // The brush is [0.5, 1.5] x [0.5, 1.5] x [-0.5, 0.5]. It has the volume 1 and holds 0.25 of each box.
+    const auto brush = MakeSolid(MakeBoxPolygons(Vector3(1.0f, 1.0f, 0.0f), Vector3(0.5f, 0.5f, 0.5f), 3));
+    for (const bool swap : {false, true})
+    {
+        INFO("swap " << swap);
+        const SolidPtr& first = swap ? brush : pair;
+        const SolidPtr& second = swap ? pair : brush;
+        const auto unionAB = Run(first, second, CsgOperation::Union);
+        const auto intersectionAB = Run(first, second, CsgOperation::Intersection);
+        const auto differenceAB = Run(first, second, CsgOperation::DifferenceAB);
+        CHECK(Volume(unionAB) == Catch::Approx(16.5).margin(VOLUME_TOLERANCE));
+        CHECK(Volume(intersectionAB) == Catch::Approx(0.5).margin(VOLUME_TOLERANCE));
+        CHECK(Volume(differenceAB) == Catch::Approx(swap ? 0.5 : 15.5).margin(VOLUME_TOLERANCE));
+        CheckClosed(intersectionAB);
+    }
+}
+
 TEST_CASE("Boolean results are operands again and the union is associative", "[boolean]")
 {
     const auto a = MakeBox(Vector3::ZERO, 1);
