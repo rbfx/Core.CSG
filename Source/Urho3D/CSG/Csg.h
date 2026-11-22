@@ -101,10 +101,6 @@ PLUGIN_RBFXCSG_API void CsgProjectPolygonUvs(
 PLUGIN_RBFXCSG_API SharedPtr<CsgSolid> CsgBuildSolidFromModel(
     const Model* model, const Matrix3x4& worldTransform, unsigned meshId = 0, float epsilon = CSG_DEFAULT_EPSILON);
 
-/// Triangulate polygons into CPU representation of CSG output.
-PLUGIN_RBFXCSG_API SharedPtr<CsgTriangulatedModel> CsgTriangulatePolygons(
-    ea::vector<CsgPolygon> polygons, float epsilon = CSG_DEFAULT_EPSILON);
-
 /// Build output `Model` from triangulated CSG result.
 ///
 /// `sourceModels` index corresponds to `sourceMeshId` decoded from `CsgPolygon::shared_`.

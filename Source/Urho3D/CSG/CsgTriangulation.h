@@ -85,12 +85,6 @@ PLUGIN_RBFXCSG_API bool CsgTriangulatePolygon(const CsgPolygon& poly, ea::vector
 PLUGIN_RBFXCSG_API bool CsgTriangulatePolygon(const CsgPolygon& poly, ea::vector<unsigned>& outIndices,
 	ea::span<const bool> straight, bool& clean, CsgTriangulationScratch& scratch);
 
-/// Triangulate a collection of polygons into one indexed triangle list.
-/// Output vertices are returned as full ModelVertex (unpacked).
-PLUGIN_RBFXCSG_API bool CsgTriangulateGeometry(
-	const ea::vector<CsgPolygon>& polys, float epsilon,
-	ea::vector<ModelVertex>& outVertices, ea::vector<unsigned>& outIndexData);
-
 /// Triangulate a solid into a render mesh without cracks.
 ///
 /// A solid shares every edge vertex between neighbor faces at identical positions. The function emits
