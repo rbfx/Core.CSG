@@ -1258,8 +1258,10 @@ void Clean(const Corefinement& core, const ea::vector<CsgKeptFace>& kept, const 
             if (cuts.empty())
                 continue;
             ea::sort(cuts.begin(), cuts.end(), [](const Cut& x, const Cut& y) { return x.place_ < y.place_; });
+            // The polygon edge ends at to_ if the end corner comes from an earlier split on the same edge.
+            const int edgeEnd = toCorner.to_ >= 0 ? toCorner.to_ : toCorner.from_;
             for (const Cut& cut : cuts)
-                piece.push_back({cut.id_, fromCorner.from_, toCorner.from_, cut.grid_});
+                piece.push_back({cut.id_, fromCorner.from_, edgeEnd, cut.grid_});
             split = true;
         }
         if (!split)
