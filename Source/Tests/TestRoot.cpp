@@ -7370,7 +7370,6 @@ TEST_CASE("CsgRoot setters and attributes reject NaN and clamp the range", "[roo
     CHECK(root->GetDeferredDelaySec() == 3600.0f);
     CHECK(root->GetEpsilon() == 0.0f);
 }
-}
 
 TEST_CASE("CsgRoot drops a queued result when the last brush leaves", "[root]")
 {
@@ -7399,3 +7398,4 @@ TEST_CASE("CsgRoot drops a queued result when the last brush leaves", "[root]")
     REQUIRE(GetOutput(root)->GetModel());
     CHECK(CountIndices(GetOutput(root)->GetModel()) == 36);
     CHECK(!root->GetLastBuildStats().valid_);
+}
