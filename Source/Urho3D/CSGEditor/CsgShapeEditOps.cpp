@@ -131,6 +131,36 @@ ea::vector<ea::pair<Vector3, Vector3>> ResolveCageSegments(const ShapeHandleSet&
     return segments;
 }
 
+ea::optional<ea::pair<Vector2, Vector2>> ClipSegmentToRect(
+    const Vector2& a, const Vector2& b, const Vector2& rectMin, const Vector2& rectMax)
+{
+    const Vector2 delta = b - a;
+    float t0 = 0.0f;
+    float t1 = 1.0f;
+    for (int axis = 0; axis < 2; ++axis)
+    {
+        const float p[2] = {-delta.Data()[axis], delta.Data()[axis]};
+        const float q[2] = {a.Data()[axis] - rectMin.Data()[axis], rectMax.Data()[axis] - a.Data()[axis]};
+        for (int side = 0; side < 2; ++side)
+        {
+            if (p[side] == 0.0f)
+            {
+                if (q[side] < 0.0f)
+                    return ea::nullopt;
+                continue;
+            }
+            const float t = q[side] / p[side];
+            if (p[side] < 0.0f)
+                t0 = ea::max(t0, t);
+            else
+                t1 = ea::min(t1, t);
+        }
+    }
+    if (t0 > t1)
+        return ea::nullopt;
+    return ea::make_pair(a + delta * t0, a + delta * t1);
+}
+
 ea::vector<ea::pair<Vector2, Vector2>> DashSegments(const Vector2& a, const Vector2& b, float on, float off)
 {
     ea::vector<ea::pair<Vector2, Vector2>> dashes;

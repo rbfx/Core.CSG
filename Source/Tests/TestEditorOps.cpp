@@ -2436,6 +2436,16 @@ TEST_CASE("ResolveCageSegments maps the cage ids to positions", "[editorops][cag
 
 TEST_CASE("DashSegments cuts a line into dashes", "[editorops][cage]")
 {
+    SECTION("A very long line clipped to the view gives few dashes")
+    {
+        const auto clipped = ClipSegmentToRect(Vector2(-5.0f, 50.0f), Vector2(1.0e6f, 50.0f), Vector2(0.0f, 0.0f), Vector2(200.0f, 100.0f));
+        REQUIRE(clipped);
+        CHECK(clipped->first.x_ == Catch::Approx(0.0f));
+        CHECK(clipped->second.x_ == Catch::Approx(200.0f));
+        CHECK(DashSegments(clipped->first, clipped->second, 6.0f, 4.0f).size() <= 20);
+        CHECK_FALSE(ClipSegmentToRect(Vector2(-5.0f, 500.0f), Vector2(1.0e6f, 500.0f), Vector2(0.0f, 0.0f), Vector2(200.0f, 100.0f)));
+    }
+
     SECTION("The dashes have the exact length and gaps")
     {
         // The length is 24: dashes at 0, 10 and 20. The last one is 4 long and ends at b.

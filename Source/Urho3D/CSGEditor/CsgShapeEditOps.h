@@ -112,6 +112,10 @@ ea::vector<ea::pair<Vector3, Vector3>> ResolveCageSegments(const ShapeHandleSet&
 /// Cut the line from `a` to `b` into dashes. Each dash is `on` long, then a gap of `off` follows.
 /// The last dash ends at `b` and can be shorter. A line of zero length or a value of `on` that is not
 /// positive gives no dash. A value of `off` below zero counts as zero.
+/// Clip a 2D segment to a rectangle (Liang-Barsky). Return nothing if the segment is fully outside.
+ea::optional<ea::pair<Vector2, Vector2>> ClipSegmentToRect(
+    const Vector2& a, const Vector2& b, const Vector2& rectMin, const Vector2& rectMax);
+
 ea::vector<ea::pair<Vector2, Vector2>> DashSegments(const Vector2& a, const Vector2& b, float on, float off);
 /// Move the handles with the event E_CSGSHAPEMOVEHANDLES. The delta is in the local space of the brush.
 /// Return the P_ACCEPTED answer. A component that does not answer gives false.

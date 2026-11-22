@@ -951,7 +951,6 @@ CsgEditorAddon::DropEvaluation CsgEditorAddon::EvaluateDrop(SceneViewPage& page,
         selection.activeIsRoot_ = IsRootNode(activeNode) || (activeNode->IsTemporary() && IsRootNode(activeNode->GetParent()));
     }
 
-    ea::string diag;
     if (kind == DropPayloadKind::Material || kind == DropPayloadKind::Texture)
     {
         // The result of any root counts. The source brush comes from the pick event.
@@ -966,10 +965,6 @@ CsgEditorAddon::DropEvaluation CsgEditorAddon::EvaluateDrop(SceneViewPage& page,
                     : (hitNode && IsBrushNode(hitNode) ? DropHitKind::Brush : DropHitKind::Other));
         }
         const int resultIndex = ChooseResultHit(kinds);
-        evaluation.stage_ = ChooseDropStage(kinds);
-        diag = Format("stage={} hits={} first={}{} index={}", static_cast<int>(evaluation.stage_), hits.size(),
-            !hits.empty() && hits[0].node_ ? hits[0].node_->GetName() : ea::string("none"),
-            !hits.empty() && hits[0].node_ && hits[0].node_->IsTemporary() ? "(temp)" : "", resultIndex);
         if (resultIndex >= 0)
         {
             Node* rootNode = hits[resultIndex].node_->GetParent();
@@ -978,9 +973,6 @@ CsgEditorAddon::DropEvaluation CsgEditorAddon::EvaluateDrop(SceneViewPage& page,
                 selection.hoveringResult_ = true;
                 const PickResult pick = PickRootSource(rootNode->GetComponent(StringHash("CsgRoot")), page.cameraRay_);
                 Node* brushNode = pick.hit_ && pick.source_ != 0 ? page.scene_->GetNode(pick.source_) : nullptr;
-                diag += Format(" root={} pickHit={} source={} brush={} brushParentIsRoot={} isBrush={}", rootNode->GetName(),
-                    pick.hit_, pick.source_, brushNode ? brushNode->GetName() : ea::string("none"),
-                    brushNode && brushNode->GetParent() == rootNode, brushNode && IsBrushNode(brushNode));
                 Component* rootComponent = rootNode->GetComponent(StringHash("CsgRoot"));
                 if (pick.hit_ && pick.source_ == 0 && rootComponent
                     && rootComponent->GetAttribute("Materials").GetType() == VAR_RESOURCEREFLIST)
@@ -1015,17 +1007,6 @@ CsgEditorAddon::DropEvaluation CsgEditorAddon::EvaluateDrop(SceneViewPage& page,
         }
     }
     evaluation.decision_ = DecideDrop(kind, selection, IsCtrlDown());
-    if (!diag.empty())
-    {
-        diag += Format(" hovering={} hoverBrush={} hoverBase={} ctrl={} action={} scope={}", selection.hoveringResult_,
-            selection.hoverBrush_, selection.hoverBase_, IsCtrlDown(), static_cast<int>(evaluation.decision_.action_),
-            static_cast<int>(evaluation.decision_.scope_));
-        if (diag != lastDropLog_)
-        {
-            lastDropLog_ = diag;
-            URHO3D_LOGINFO("CSG drop: {}", diag);
-        }
-    }
     return evaluation;
 }
 
@@ -1884,7 +1865,11 @@ void CsgEditorAddon::ProcessShapeHandles(SceneViewPage& page, bool& mouseConsume
             const auto second = ProjectToView(camera, area, worldTransform * segments[index].second);
             if (!first || !second)
                 continue;
-            for (const auto& dash : DashSegments(*first, *second, CageDashOn, CageDashOff))
+            // A point near the camera plane can be far outside the view. Clip first to bound the dash count.
+            const auto clipped = ClipSegmentToRect(*first, *second, area.min_, area.max_);
+            if (!clipped)
+                continue;
+            for (const auto& dash : DashSegments(clipped->first, clipped->second, CageDashOn, CageDashOff))
                 drawList->AddLine(ToImGui(dash.first), ToImGui(dash.second), CageColor, 1.0f);
         }
     }
