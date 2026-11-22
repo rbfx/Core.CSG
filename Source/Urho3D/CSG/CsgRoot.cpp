@@ -1327,6 +1327,9 @@ void CsgRoot::Rebuild()
     {
         ClearBuildCache();
         rebuildDirty_ = false;
+        // The output below is newer than any queued result and the old stats.
+        pendingResults_.clear();
+        lastBuildStats_ = CsgBuildStats{};
         if (baked_)
         {
             // No new operations after a bake: the baked result is the output and the base for new brushes.
@@ -1343,9 +1346,6 @@ void CsgRoot::Rebuild()
             lastBuildFailed_ = false;
             return;
         }
-        // The output below is newer than any queued result and the old stats.
-        pendingResults_.clear();
-        lastBuildStats_ = CsgBuildStats{};
         // No operations: return base model directly. An empty base gives an empty output.
         if (hasBaseModel)
             ApplyResultToOutput(tempBase->GetModel(), tempBase->GetMaterialsAttr());
