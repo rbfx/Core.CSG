@@ -205,7 +205,12 @@ ea::vector<CsgPolygon> CsgBuildPolygonsFromModel(const Model* model, const Matri
         ea::fixed_vector<const VertexElement*, MAX_VERTEX_ELEMENT_SEMANTICS * 4> elementPointers;
         elementPointers.resize(elementPointers.max_size(), nullptr);
         for (const VertexElement& element : *elements)
-            elementPointers[(element.semantic_ << 2) + element.index_] = &element;
+        {
+            // The element index comes from the model file. Only 4 indices fit in the table.
+            if (element.index_ < 4)
+                elementPointers[(element.semantic_ << 2) + element.index_] = &element;
+        }
+        const unsigned vertexCount = geom->GetVertexBuffer(0)->GetVertexCount();
 
         // The draw range selects the triangles. Geometries of one model can share one index buffer.
         const unsigned indexCount = geom->GetIndexCount();
@@ -233,6 +238,10 @@ ea::vector<CsgPolygon> CsgBuildPolygonsFromModel(const Model* model, const Matri
                 i1 = reinterpret_cast<const unsigned*>(indexData)[j + 1];
                 i2 = reinterpret_cast<const unsigned*>(indexData)[j + 2];
             }
+
+            // Skip a triangle with an index outside of the vertex buffer.
+            if (indexData && (i0 >= vertexCount || i1 >= vertexCount || i2 >= vertexCount))
+                continue;
 
             ea::vector<ModelVertex> verts;
             for (unsigned index : {i0, i1, i2})

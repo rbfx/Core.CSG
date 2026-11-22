@@ -4,7 +4,16 @@
 
 #include "TestGeometry.h"
 
+#include "Urho3D/CSG/Csg.h"
 #include "Urho3D/CSG/CsgCommon.h"
+
+#include <Urho3D/Core/Context.h>
+#include <Urho3D/Graphics/Geometry.h>
+#include <Urho3D/Graphics/IndexBuffer.h>
+#include <Urho3D/Graphics/Model.h>
+#include <Urho3D/Graphics/VertexBuffer.h>
+
+#include <catch2/catch_amalgamated.hpp>
 
 #include <EASTL/hash_map.h>
 
@@ -176,6 +185,65 @@ bool IsEdgeClosed(ea::span<const CsgPolygon> polygons, float epsilon)
             return false;
     }
     return true;
+}
+
+namespace
+{
+
+/// Make a model with one geometry. It has 3 vertices and the given indices.
+SharedPtr<Model> MakeRawModel(Context* context, const ea::vector<VertexElement>& elements, ea::span<const unsigned> indices)
+{
+    const float vertexData[3][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}};
+    auto vb = MakeShared<VertexBuffer>(context);
+    vb->SetShadowed(true);
+    vb->SetSize(3, elements);
+    // Each vertex has a position and, in the first test, extra elements of the same size.
+    ea::vector<float> data;
+    for (const auto& v : vertexData)
+    {
+        data.insert(data.end(), v, v + 3);
+        for (unsigned i = 1; i < elements.size(); ++i)
+            data.insert(data.end(), v, v + 3);
+    }
+    vb->Update(data.data());
+
+    auto ib = MakeShared<IndexBuffer>(context);
+    ib->SetShadowed(true);
+    ib->SetSize(indices.size(), true);
+    ib->Update(indices.data());
+
+    auto geometry = MakeShared<Geometry>(context);
+    geometry->SetVertexBuffers({vb});
+    geometry->SetIndexBuffer(ib);
+    geometry->SetDrawRange(TRIANGLE_LIST, 0, indices.size(), false);
+
+    auto model = MakeShared<Model>(context);
+    model->SetNumGeometries(1);
+    model->SetGeometry(0, 0, geometry);
+    return model;
+}
+
+} // namespace
+
+TEST_CASE("CsgBuildPolygonsFromModel ignores a vertex element with a large index", "[geometry]")
+{
+    auto context = MakeShared<Context>();
+    const unsigned indices[3] = {0, 1, 2};
+    const ea::vector<VertexElement> elements = {VertexElement(TYPE_VECTOR3, SEM_POSITION),
+        VertexElement(TYPE_VECTOR3, SEM_POSITION, 200), VertexElement(TYPE_VECTOR3, SEM_NORMAL, 4)};
+    auto model = MakeRawModel(context, elements, indices);
+    const auto polygons = CsgBuildPolygonsFromModel(model, Matrix3x4::IDENTITY, 0);
+    CHECK(polygons.size() == 1);
+}
+
+TEST_CASE("CsgBuildPolygonsFromModel skips a triangle with an index outside of the vertex buffer", "[geometry]")
+{
+    auto context = MakeShared<Context>();
+    const unsigned indices[9] = {0, 1, 2, 0, 1, 3, 0, 1, 2};
+    const ea::vector<VertexElement> elements = {VertexElement(TYPE_VECTOR3, SEM_POSITION)};
+    auto model = MakeRawModel(context, elements, indices);
+    const auto polygons = CsgBuildPolygonsFromModel(model, Matrix3x4::IDENTITY, 0);
+    CHECK(polygons.size() == 2);
 }
 
 } // namespace Urho3D
