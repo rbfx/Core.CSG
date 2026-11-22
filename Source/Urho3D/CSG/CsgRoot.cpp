@@ -1343,6 +1343,9 @@ void CsgRoot::Rebuild()
             lastBuildFailed_ = false;
             return;
         }
+        // The output below is newer than any queued result and the old stats.
+        pendingResults_.clear();
+        lastBuildStats_ = CsgBuildStats{};
         // No operations: return base model directly. An empty base gives an empty output.
         if (hasBaseModel)
             ApplyResultToOutput(tempBase->GetModel(), tempBase->GetMaterialsAttr());

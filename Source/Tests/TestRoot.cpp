@@ -4188,7 +4188,10 @@ TEST_CASE("CsgCylinderBrush is an operand with the polyhedron volume", "[root][p
         CsgCylinderBrush* brush = AddProceduralCylinder(root, "Invalid", params, CsgOperation::DifferenceAB);
         CHECK(!brush->IsShapeValid());
         BuildFully(root, workQueue);
-        CHECK(root->GetLastBuildStats().volume_ == Catch::Approx(8.0).epsilon(1e-6));
+        // No operand gives the base model and no stats.
+        CHECK(!root->GetLastBuildStats().valid_);
+        REQUIRE(GetOutput(root));
+        CHECK(CountIndices(GetOutput(root)->GetModel()) == 36);
     }
 
     SECTION("The brush draws its generated model")
@@ -7367,3 +7370,32 @@ TEST_CASE("CsgRoot setters and attributes reject NaN and clamp the range", "[roo
     CHECK(root->GetDeferredDelaySec() == 3600.0f);
     CHECK(root->GetEpsilon() == 0.0f);
 }
+}
+
+TEST_CASE("CsgRoot drops a queued result when the last brush leaves", "[root]")
+{
+    auto context = MakeCsgTestContext();
+    auto* workQueue = context->GetSubsystem<WorkQueue>();
+
+    AddBoxModel(context, "Csg/BoxA.mdl", Vector3::ONE);
+    AddBoxModel(context, "Csg/BoxB.mdl", Vector3::ONE);
+
+    auto scene = MakeShared<Scene>(context);
+    scene->CreateComponent<Octree>();
+
+    CsgRoot* root = MakeBoxRoot(scene, "DropQueued");
+    root->SetAutoApplyResults(false);
+    CsgBrush* brush = AddBoxBrush(root, "Cut", Vector3(1.0f, 1.0f, 1.0f), CsgOperation::DifferenceAB);
+    root->Rebuild();
+    RunFrames(root, workQueue, 60);
+    REQUIRE(root->HasPendingResult());
+
+    brush->GetNode()->Remove();
+    RunFrames(root, workQueue, 60);
+
+    CHECK(!root->HasPendingResult());
+    CHECK(!root->ApplyPendingResult());
+    REQUIRE(GetOutput(root));
+    REQUIRE(GetOutput(root)->GetModel());
+    CHECK(CountIndices(GetOutput(root)->GetModel()) == 36);
+    CHECK(!root->GetLastBuildStats().valid_);
