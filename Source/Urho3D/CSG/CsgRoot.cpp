@@ -450,6 +450,8 @@ void CsgRoot::SetDeferredDelaySec(float value)
 
 void CsgRoot::SetEpsilon(float value)
 {
+    if (!std::isfinite(value))
+        return;
     epsilon_ = ea::max(0.0f, value);
     RequestRebuild();
 }
@@ -464,8 +466,6 @@ void CsgRoot::SetMinComponentVolumeFraction(float value)
 
 void CsgRoot::RequestRebuild()
 {
-    if (!std::isfinite(value))
-        return;
     MarkRebuildRequested();
 
     ScheduleDeferredRebuild();
