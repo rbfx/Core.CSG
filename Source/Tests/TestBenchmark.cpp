@@ -88,6 +88,23 @@ TEST_CASE("benchmark: booleans", "[.benchmark]")
     const auto rotatedPolygons = MakeBoxPolygons(Vector3(0.5f, 1.0f, 0.3f), Vector3(1.0f, 1.0f, 1.0f), 3,
         Matrix3x4(Vector3::ZERO, world * own, 1.0f));
 
+    // A regression to empty results must fail the test before the timed blocks.
+    REQUIRE(Run(boxA, boxB, CsgOperation::Union)->FaceCount() > 0);
+    REQUIRE(Run(boxA, sphere, CsgOperation::DifferenceAB)->FaceCount() > 0);
+    {
+        const auto ab = Run(rotA, rotB, CsgOperation::Union);
+        REQUIRE(ab->FaceCount() > 0);
+        REQUIRE(Run(ab, rotC, CsgOperation::Union)->FaceCount() > 0);
+    }
+    {
+        SolidPtr result = chain[0];
+        for (unsigned i = 1; i < chain.size(); ++i)
+            result = Run(result, chain[i], CsgOperation::Union);
+        REQUIRE(result->FaceCount() > 0);
+    }
+    for (const auto* polygons : {&boxPolygons, &spherePolygons, &rotatedPolygons})
+        REQUIRE(CsgSolid::FromOperand(ea::vector<CsgPolygon>(*polygons))->FaceCount() > 0);
+
     BENCHMARK("operand build: box, sphere, rotated box")
     {
         unsigned faces = 0;
