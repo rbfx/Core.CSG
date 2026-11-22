@@ -318,11 +318,6 @@ TEST_CASE("Operation functions use the attribute enum names", "[editorops]")
     CHECK_FALSE(SetOperation(brush, 3));
     CHECK_FALSE(SetOperation(brush, -1));
     CHECK(GetOperation(brush) == 2);
-
-    CHECK(CycleOperation(f.context, 0, 1) == 1);
-    CHECK(CycleOperation(f.context, 2, 1) == 0);
-    CHECK(CycleOperation(f.context, 0, -1) == 2);
-    CHECK(CycleOperation(f.context, 1, 3) == 1);
 }
 
 TEST_CASE("SetBrushModel changes the model of the brush", "[editorops]")
@@ -763,78 +758,6 @@ struct TempResourceDir
 
 } // namespace
 
-TEST_CASE("SetBrushMaterial sets one slot of a procedural brush and keeps the others", "[editorops][material]")
-{
-    Fixture f;
-    EditorErrorCounter errors(f.context);
-    Node* rootNode = f.MakeRoot();
-    Node* boxNode = AddBrushNodeOfType(rootNode, "CsgBoxBrush", 0, Vector3::ZERO);
-    REQUIRE(boxNode);
-    REQUIRE(GetMaterialNames(boxNode).size() == 6);
-
-    CHECK(SetBrushMaterial(boxNode, "Materials/B.xml", 3));
-    CHECK(SetBrushMaterial(boxNode, "Materials/A.xml", 0));
-    const ea::vector<ea::string> names = GetMaterialNames(boxNode);
-    REQUIRE(names.size() == 6);
-    CHECK(names[0] == "Materials/A.xml");
-    CHECK(names[3] == "Materials/B.xml");
-    CHECK(names[1].empty());
-    CHECK(names[5].empty());
-    CHECK(FindBrushComponent(boxNode)->GetAttribute("Materials").GetResourceRefList().type_ == Material::GetTypeStatic());
-
-    CHECK(SetAllBrushMaterialSlots(boxNode, "Materials/All.xml"));
-    for (const ea::string& name : GetMaterialNames(boxNode))
-        CHECK(name == "Materials/All.xml");
-    CHECK(errors.GetCount() == 0);
-}
-
-TEST_CASE("SetBrushMaterial works on a model brush", "[editorops][material]")
-{
-    Fixture f;
-    EditorErrorCounter errors(f.context);
-    Node* rootNode = f.MakeRoot();
-    Node* brushNode = AddBrushNode(rootNode, "Csg/BoxB.mdl", 0, Vector3::ZERO);
-    REQUIRE(brushNode);
-    Component* brush = FindBrushComponent(brushNode);
-    brush->SetAttribute("Materials", ResourceRefList(Material::GetTypeStatic(), {"Materials/Old0.xml", "Materials/Old1.xml", ""}));
-    brush->ApplyAttributes();
-    const unsigned numSlots = GetMaterialNames(brushNode).size();
-    // The test brush model has the geometries that the check of slot 1 needs.
-    REQUIRE(numSlots >= 2);
-
-    CHECK(SetBrushMaterial(brushNode, "Materials/New.xml", 0));
-    CHECK(GetMaterialNames(brushNode)[0] == "Materials/New.xml");
-    CHECK(GetMaterialNames(brushNode)[1] == "Materials/Old1.xml");
-
-    CHECK(SetAllBrushMaterialSlots(brushNode, "Materials/All.xml"));
-    CHECK(GetMaterialNames(brushNode).size() == numSlots);
-    for (const ea::string& name : GetMaterialNames(brushNode))
-        CHECK(name == "Materials/All.xml");
-    CHECK(errors.GetCount() == 0);
-}
-
-TEST_CASE("SetBrushMaterial rejects a slot out of range and a node without a brush", "[editorops][material]")
-{
-    Fixture f;
-    EditorErrorCounter errors(f.context);
-    Node* rootNode = f.MakeRoot();
-    Node* boxNode = AddBrushNodeOfType(rootNode, "CsgBoxBrush", 0, Vector3::ZERO);
-    REQUIRE(boxNode);
-    const ea::vector<ea::string> before = GetMaterialNames(boxNode);
-
-    CHECK_FALSE(SetBrushMaterial(boxNode, "Materials/A.xml", 6));
-    CHECK_FALSE(SetBrushMaterial(boxNode, "Materials/A.xml", 1000));
-    CHECK(GetMaterialNames(boxNode) == before);
-
-    Node* plain = f.scene->CreateChild("Plain");
-    CHECK_FALSE(SetBrushMaterial(plain, "Materials/A.xml", 0));
-    CHECK_FALSE(SetAllBrushMaterialSlots(plain, "Materials/A.xml"));
-    CHECK_FALSE(SetBrushMaterial(rootNode, "Materials/A.xml", 0));
-    CHECK_FALSE(SetAllBrushMaterialSlots(rootNode, "Materials/A.xml"));
-    CHECK_FALSE(SetBrushMaterial(nullptr, "Materials/A.xml", 0));
-    CHECK(errors.GetCount() == 0);
-}
-
 TEST_CASE("A material of a brush reaches the CSG result", "[editorops][material]")
 {
     Fixture f;
@@ -846,7 +769,7 @@ TEST_CASE("A material of a brush reaches the CSG result", "[editorops][material]
     Node* rootNode = f.MakeRoot();
     Node* boxNode = AddBrushNodeOfType(rootNode, "CsgBoxBrush", 0, Vector3(0.0f, 5.0f, 0.0f));
     REQUIRE(boxNode);
-    CHECK(SetAllBrushMaterialSlots(boxNode, "Materials/Brick.xml"));
+    CHECK(EditBrushMaterial(boxNode, MaterialScope::All, 0, "Materials/Brick.xml"));
     RunFrames(f.scene, 60);
 
     const ea::vector<ea::string>& names = rootNode->GetComponent<CsgRoot>()->GetResultModel()->GetMaterialsAttr().names_;

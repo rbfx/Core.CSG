@@ -74,6 +74,8 @@ public:
     /// Recenter the pivot of the active shape brush. One undo step reverts the shape and the node position.
     /// It does nothing while a handle drag is active. Return true if the shape changed.
     bool RecenterActiveShape();
+    /// Show the drag field of the snap step of the handles.
+    void DrawSnapStepControl();
 
     /// Add a brush with the operation. The cursor ray gives the position.
     void AddBrush(int operation, bool useCursorRay);
@@ -102,8 +104,6 @@ private:
         /// A material or a texture goes to the selected brushes.
         AssignMaterial,
         AssignTexture,
-        /// The drop shows a hint and changes nothing.
-        Hint,
         /// The cursor is over a result but no brush made the face. The drop changes nothing.
         HintNoBrush,
     };

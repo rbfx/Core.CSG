@@ -29,19 +29,13 @@ namespace Urho3D
 namespace
 {
 
-const StringHash rootType("CsgRoot");
-const StringHash brushType("CsgBrush");
-const StringHash rebuildEvent("CsgRequestRebuild");
+Component* GetRootComponent(Node* node) { return node ? node->GetComponent(CsgRootType) : nullptr; }
 
-Component* GetRootComponent(Node* node) { return node ? node->GetComponent(rootType) : nullptr; }
-
-Component* GetBrushComponent(Node* node) { return FindBrushComponent(node); }
-
-bool IsRootRegistered(Context* context) { return context && context->GetReflection(rootType) != nullptr; }
+bool IsRootRegistered(Context* context) { return context && context->GetReflection(CsgRootType) != nullptr; }
 
 const AttributeInfo* FindOperationAttribute(Context* context)
 {
-    return context ? context->GetAttribute(brushType, "Operation") : nullptr;
+    return context ? context->GetAttribute(CsgBrushType, "Operation") : nullptr;
 }
 
 ResourceRef MakeModelRef(const ea::string& modelName) { return ResourceRef(Model::GetTypeStatic(), modelName); }
@@ -55,7 +49,7 @@ Component* FindBrushComponent(Node* node)
     // A type that derives from CsgBrush is also a brush.
     for (Component* component : node->GetComponents())
     {
-        if (component && component->GetTypeInfo()->IsTypeOf(brushType))
+        if (component && component->GetTypeInfo()->IsTypeOf(CsgBrushType))
             return component;
     }
     return nullptr;
@@ -74,7 +68,7 @@ bool HasModelAttribute(Component* component)
     return false;
 }
 
-bool IsModelBrushNode(Node* node) { return HasModelAttribute(GetBrushComponent(node)); }
+bool IsModelBrushNode(Node* node) { return HasModelAttribute(FindBrushComponent(node)); }
 
 Node* FindActiveRoot(Node* selected)
 {
@@ -91,7 +85,7 @@ Node* FindActiveRoot(Node* selected)
     return GetRootComponent(parent) ? parent : nullptr;
 }
 
-bool IsBrushNode(Node* node) { return GetBrushComponent(node) != nullptr; }
+bool IsBrushNode(Node* node) { return FindBrushComponent(node) != nullptr; }
 
 bool IsRootNode(Node* node) { return GetRootComponent(node) != nullptr; }
 
@@ -111,7 +105,7 @@ Node* CreateRootNode(Node* parent, const Vector3& worldPosition)
         return nullptr;
     Node* node = parent->CreateChild("CSG");
     node->SetWorldPosition(worldPosition);
-    if (!node->CreateComponent(rootType))
+    if (!node->CreateComponent(CsgRootType))
     {
         node->Remove();
         return nullptr;
@@ -213,14 +207,14 @@ const CsgBrushPreset BrushPresets[] = {
 Node* AddBrushNode(
     Node* rootNode, const ea::string& modelName, int operation, const Vector3& worldPosition, bool enabled)
 {
-    return AddBrushNodeInternal(rootNode, brushType, &modelName, operation, worldPosition, enabled);
+    return AddBrushNodeInternal(rootNode, CsgBrushType, &modelName, operation, worldPosition, enabled);
 }
 
 bool IsBrushTypeRegistered(Context* context, const ea::string& typeName)
 {
     const ObjectReflection* reflection = context && !typeName.empty() ? context->GetReflection(StringHash(typeName)) : nullptr;
     return reflection && reflection->HasObjectFactory() && reflection->GetTypeInfo()
-        && reflection->GetTypeInfo()->IsTypeOf(brushType);
+        && reflection->GetTypeInfo()->IsTypeOf(CsgBrushType);
 }
 
 Node* AddBrushNodeOfType(
@@ -238,7 +232,7 @@ bool IsBrushPresetAvailable(Context* context, const CsgBrushPreset& preset)
 {
     if (preset.typeName_)
         return IsBrushTypeRegistered(context, preset.typeName_);
-    return context && context->GetReflection(brushType) != nullptr;
+    return context && context->GetReflection(CsgBrushType) != nullptr;
 }
 
 Node* AddPresetBrushNode(
@@ -257,13 +251,13 @@ Node* AddPresetBrushNode(
 
 int GetOperation(Node* brush)
 {
-    Component* component = GetBrushComponent(brush);
+    Component* component = FindBrushComponent(brush);
     return component ? component->GetAttribute("Operation").GetInt() : -1;
 }
 
 bool SetOperation(Node* brush, int operation)
 {
-    Component* component = GetBrushComponent(brush);
+    Component* component = FindBrushComponent(brush);
     if (!component || operation < 0 || operation >= OperationCount(brush->GetContext()))
         return false;
     if (!component->SetAttribute("Operation", operation))
@@ -286,18 +280,10 @@ ea::string OperationName(Context* context, int operation)
     return info->enumNames_[operation];
 }
 
-int CycleOperation(Context* context, int current, int step)
-{
-    const int count = OperationCount(context);
-    if (count <= 0)
-        return current;
-    return ((current + step) % count + count) % count;
-}
-
 bool SetBrushModel(Node* brush, const ea::string& modelName)
 {
     // A brush with a generated model has no "Model" attribute. It is not a target.
-    Component* component = GetBrushComponent(brush);
+    Component* component = FindBrushComponent(brush);
     if (!HasModelAttribute(component) || !component->SetAttribute("Model", MakeModelRef(modelName)))
         return false;
     component->ApplyAttributes();
@@ -320,42 +306,7 @@ bool ReadMaterialList(Component* component, ResourceRefList& list)
     return true;
 }
 
-bool WriteMaterialList(Component* component, const ResourceRefList& list)
-{
-    if (!component->SetAttribute("Materials", list))
-        return false;
-    component->ApplyAttributes();
-    return true;
-}
-
 } // namespace
-
-bool SetBrushMaterial(Node* brush, const ea::string& materialName, unsigned slot)
-{
-    Component* component = GetBrushComponent(brush);
-    ResourceRefList list;
-    if (!ReadMaterialList(component, list))
-        return false;
-    if (list.names_.empty() && slot == 0)
-        list.names_.resize(1);
-    if (slot >= list.names_.size())
-        return false;
-    list.names_[slot] = materialName;
-    return WriteMaterialList(component, list);
-}
-
-bool SetAllBrushMaterialSlots(Node* brush, const ea::string& materialName)
-{
-    Component* component = GetBrushComponent(brush);
-    ResourceRefList list;
-    if (!ReadMaterialList(component, list))
-        return false;
-    if (list.names_.empty())
-        list.names_.resize(1);
-    for (ea::string& name : list.names_)
-        name = materialName;
-    return WriteMaterialList(component, list);
-}
 
 bool IsTextureResourceName(const ea::string& resourceName)
 {
@@ -535,7 +486,7 @@ ea::optional<unsigned> GetFaceSlotOfHandle(const ea::string& shapeTypeName, unsi
 Component* GetMaterialOwner(Node* node)
 {
     // A root node gives the materials of its base model.
-    Component* component = GetBrushComponent(node);
+    Component* component = FindBrushComponent(node);
     return component ? component : GetRootComponent(node);
 }
 
@@ -665,7 +616,7 @@ ea::vector<Node*> GetOperands(Node* rootNode)
     ea::vector<Node*> result;
     for (Node* child : GetAllBrushChildren(rootNode))
     {
-        if (GetBrushComponent(child)->IsEnabledEffective())
+        if (FindBrushComponent(child)->IsEnabledEffective())
             result.push_back(child);
     }
     return result;
@@ -689,13 +640,13 @@ bool MoveOperand(Node* rootNode, unsigned fromIndex, unsigned toIndex)
 
     // ReorderChild sends no event. The event makes the root rebuild.
     rootNode->ReorderChild(brushes[fromIndex], realIndex);
-    GetRootComponent(rootNode)->SendEvent(rebuildEvent);
+    GetRootComponent(rootNode)->SendEvent(CsgRebuildEvent);
     return true;
 }
 
 bool SetBrushEnabled(Node* brush, bool enabled)
 {
-    Component* component = GetBrushComponent(brush);
+    Component* component = FindBrushComponent(brush);
     if (!component)
         return false;
     component->SetEnabled(enabled);
@@ -704,7 +655,7 @@ bool SetBrushEnabled(Node* brush, bool enabled)
 
 bool ToggleBrushEnabled(Node* brush)
 {
-    Component* component = GetBrushComponent(brush);
+    Component* component = FindBrushComponent(brush);
     if (!component)
         return false;
     // The brush registers with the root when its enabled state changes. The root rebuilds then.
@@ -723,7 +674,7 @@ ea::string DescribeRoot(Node* rootNode)
     unsigned index = 0;
     for (Node* operand : GetOperands(rootNode))
     {
-        Component* brush = GetBrushComponent(operand);
+        Component* brush = FindBrushComponent(operand);
         const bool hasModel = HasModelAttribute(brush);
         const ea::string model = hasModel ? brush->GetAttribute("Model").GetResourceRef().name_ : EMPTY_STRING;
         const char* modelText =

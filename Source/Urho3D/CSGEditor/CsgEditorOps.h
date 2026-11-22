@@ -7,6 +7,7 @@
 #include "Urho3D/CSGEditor/CsgShapeEditOps.h"
 
 #include <Urho3D/Container/Str.h>
+#include <Urho3D/Math/StringHash.h>
 #include <Urho3D/Math/Vector3.h>
 
 #include <EASTL/optional.h>
@@ -25,6 +26,11 @@ class StaticModel;
 //
 // The functions do not link the CSG library. They find the types "CsgRoot" and "CsgBrush" by name.
 // They read and write the attributes by name. If "CsgRoot" is not registered, a function returns null or false.
+
+/// The type of the root component, the type of the brush base class and the rebuild event, by name.
+inline const StringHash CsgRootType("CsgRoot");
+inline const StringHash CsgBrushType("CsgBrush");
+inline const StringHash CsgRebuildEvent("CsgRequestRebuild");
 
 /// Return the CsgBrush of the node, or a component of a type that derives from CsgBrush.
 Component* FindBrushComponent(Node* node);
@@ -101,18 +107,9 @@ bool SetOperation(Node* brush, int operation);
 int OperationCount(Context* context);
 /// Return the name of the operation, or an empty string if the index is not valid.
 ea::string OperationName(Context* context, int operation);
-/// Add the step to the operation and wrap around.
-int CycleOperation(Context* context, int current, int step);
 
 /// Set the model of the brush. Return false if the brush has no attribute "Model".
 bool SetBrushModel(Node* brush, const ea::string& modelName);
-
-/// Set the material of one slot of the brush through the attribute "Materials". The other slots stay.
-/// Work with a model brush and a procedural brush. An empty list grows to one slot for slot 0.
-/// Return false with no log if the node has no brush or the slot is not valid.
-bool SetBrushMaterial(Node* brush, const ea::string& materialName, unsigned slot);
-/// Set the material of all slots of the brush. Return false with no log if the node has no brush.
-bool SetAllBrushMaterialSlots(Node* brush, const ea::string& materialName);
 
 /// Return true if the resource name has the extension of a texture that the engine loads as Texture2D.
 bool IsTextureResourceName(const ea::string& resourceName);

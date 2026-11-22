@@ -68,9 +68,6 @@ const auto Hotkey_ToggleBrush = EditorHotkey{"Csg.ToggleBrush"}.Press(KEY_H);
 const auto Hotkey_NextHandleMode = EditorHotkey{"Csg.NextHandleMode"}.Press(KEY_M);
 const auto Hotkey_PreviousHandleMode = EditorHotkey{"Csg.PreviousHandleMode"}.Shift().Press(KEY_M);
 
-const StringHash RootType("CsgRoot");
-const StringHash BrushType("CsgBrush");
-const StringHash RebuildEvent("CsgRequestRebuild");
 /// The maximum number of debug shapes that the addon draws in one frame. The other operands are skipped.
 const unsigned MaxDebugShapesPerFrame = 64;
 /// The editor settings key of the "Draw Debug Geometry" option of the selection renderer.
@@ -121,7 +118,7 @@ bool IsDrawnBySelectionRenderer(const SceneSelection& selection, Node* brushNode
 /// Return the read-only build status of the root, or an empty string.
 ea::string GetBuildStatus(Node* rootNode)
 {
-    Component* root = rootNode ? rootNode->GetComponent(RootType) : nullptr;
+    Component* root = rootNode ? rootNode->GetComponent(CsgRootType) : nullptr;
     return root ? root->GetAttribute("Build Status").GetString() : EMPTY_STRING;
 }
 
@@ -129,8 +126,8 @@ ea::string GetBuildStatus(Node* rootNode)
 void RequestRebuild(Scene* scene, unsigned rootNodeId)
 {
     Node* rootNode = scene ? scene->GetNode(rootNodeId) : nullptr;
-    if (Component* root = rootNode ? rootNode->GetComponent(RootType) : nullptr)
-        root->SendEvent(RebuildEvent);
+    if (Component* root = rootNode ? rootNode->GetComponent(CsgRootType) : nullptr)
+        root->SendEvent(CsgRebuildEvent);
 }
 
 /// Wrap an action and make the root rebuild after each undo and redo.
@@ -397,7 +394,7 @@ CsgEditorAddon::CsgEditorAddon(SceneViewTab* owner)
 bool CsgEditorAddon::IsAvailable() const
 {
     // Plugin.CSG registers the types when the project loads it. The check runs each time.
-    return context_->GetReflection(RootType) != nullptr && context_->GetReflection(BrushType) != nullptr;
+    return context_->GetReflection(CsgRootType) != nullptr && context_->GetReflection(CsgBrushType) != nullptr;
 }
 
 int CsgEditorAddon::FindOperation(const ea::string& name) const
@@ -420,6 +417,16 @@ ea::vector<Node*> CsgEditorAddon::GetSelectedBrushes(SceneViewPage& page) const
             result.push_back(node);
     }
     return result;
+}
+
+/// Show the drag field of the snap step of the handles.
+void CsgEditorAddon::DrawSnapStepControl()
+{
+    ui::SetNextItemWidth(ui::CalcTextSize("0.0000").x + ui::GetStyle().FramePadding.x * 2.0f + 20.0f);
+    if (ui::DragFloat("Snap step", &handleGridStep_, 0.005f, 0.0f, 100.0f, "%.3f"))
+        handleGridStep_ = ea::max(0.0f, handleGridStep_);
+    if (ui::IsItemHovered())
+        ui::SetTooltip("The grid step of the Ctrl snap of a handle drag. 0 turns off the snap.");
 }
 
 void CsgEditorAddon::AddBrush(int operation, bool useCursorRay)
@@ -584,7 +591,7 @@ void CsgEditorAddon::BakeToAsset()
 
     Scene* scene = page->scene_;
     Node* rootNode = FindActiveRoot(page->selection_.GetActiveNode());
-    Component* root = rootNode ? rootNode->GetComponent(RootType) : nullptr;
+    Component* root = rootNode ? rootNode->GetComponent(CsgRootType) : nullptr;
     if (!root || !rootNode->GetParent())
         return;
 
@@ -757,11 +764,7 @@ bool CsgEditorAddon::RenderToolbar()
             ui::OpenPopup("##CsgShapeSettings");
         if (ui::BeginPopup("##CsgShapeSettings"))
         {
-            ui::SetNextItemWidth(ui::CalcTextSize("0.0000").x + ui::GetStyle().FramePadding.x * 2.0f + 20.0f);
-            if (ui::DragFloat("Snap step", &handleGridStep_, 0.005f, 0.0f, 100.0f, "%.3f"))
-                handleGridStep_ = ea::max(0.0f, handleGridStep_);
-            if (ui::IsItemHovered())
-                ui::SetTooltip("The grid step of the Ctrl snap of a handle drag. 0 turns off the snap.");
+            DrawSnapStepControl();
             ui::EndPopup();
         }
         Widgets::ToolbarSeparator();
@@ -772,7 +775,7 @@ bool CsgEditorAddon::RenderToolbar()
         // The bake needs a result that is final.
         RootStats stats;
         Node* rootNode = FindActiveRoot(activeNode);
-        const bool hasStats = QueryRootStats(rootNode->GetComponent(RootType), stats);
+        const bool hasStats = QueryRootStats(rootNode->GetComponent(CsgRootType), stats);
         const bool canBake = hasStats && CanBakeNow(stats);
         ui::BeginDisabled(!canBake);
         if (Widgets::ToolbarButton(ICON_FA_BOX_ARCHIVE, nullptr))
@@ -803,7 +806,7 @@ ea::string CsgEditorAddon::BuildInfoText(Node* activeNode) const
         data.hasRoot_ = true;
         data.rootName_ = rootNode->GetName();
         data.buildStatus_ = GetBuildStatus(rootNode);
-        data.hasStats_ = QueryRootStats(rootNode->GetComponent(RootType), data.stats_);
+        data.hasStats_ = QueryRootStats(rootNode->GetComponent(CsgRootType), data.stats_);
     }
     if (handleBrush_ && handleBrush_->GetNode() == activeNode && IsBrushNode(activeNode))
     {
@@ -971,9 +974,9 @@ CsgEditorAddon::DropEvaluation CsgEditorAddon::EvaluateDrop(SceneViewPage& page,
             if (IsResultNodeOfRoot(hits[resultIndex].node_, rootNode) && IsRootNode(rootNode))
             {
                 selection.hoveringResult_ = true;
-                const PickResult pick = PickRootSource(rootNode->GetComponent(StringHash("CsgRoot")), page.cameraRay_);
+                const PickResult pick = PickRootSource(rootNode->GetComponent(CsgRootType), page.cameraRay_);
                 Node* brushNode = pick.hit_ && pick.source_ != 0 ? page.scene_->GetNode(pick.source_) : nullptr;
-                Component* rootComponent = rootNode->GetComponent(StringHash("CsgRoot"));
+                Component* rootComponent = rootNode->GetComponent(CsgRootType);
                 if (pick.hit_ && pick.source_ == 0 && rootComponent
                     && rootComponent->GetAttribute("Materials").GetType() == VAR_RESOURCEREFLIST)
                 {
@@ -1436,7 +1439,7 @@ void CsgEditorAddon::ProcessResultPick(SceneViewPage& page, bool& mouseConsumed,
     Node* rootNode = hits[0].node_->GetParent();
     if (!IsResultNodeOfRoot(hits[0].node_, rootNode) || !IsRootNode(rootNode))
         return;
-    Component* rootComponent = rootNode->GetComponent(StringHash("CsgRoot"));
+    Component* rootComponent = rootNode->GetComponent(CsgRootType);
 
     // Source 0, a removed node and a node outside this root go to the stock selector, which selects the root.
     const PickResult pick = PickRootSource(rootComponent, page.cameraRay_);
@@ -1990,11 +1993,7 @@ void CsgEditorAddon::RenderShapeSettings()
         ui::SetTooltip("Move the node origin to the center of the shape at the end of a handle drag.");
     if (ui::MenuItem("Recenter pivot", nullptr, false, handleBrush_ && dragState_ == HandleDragState::None))
         RecenterActiveShape();
-    ui::SetNextItemWidth(ui::CalcTextSize("0.0000").x + ui::GetStyle().FramePadding.x * 2.0f + 20.0f);
-    if (ui::DragFloat("Snap step", &handleGridStep_, 0.005f, 0.0f, 100.0f, "%.3f"))
-        handleGridStep_ = ea::max(0.0f, handleGridStep_);
-    if (ui::IsItemHovered())
-        ui::SetTooltip("The grid step of the Ctrl snap of a handle drag. 0 turns off the snap.");
+    DrawSnapStepControl();
     ui::TextDisabled("Click a face to select its brush");
     if (ui::IsItemHovered())
         ui::SetTooltip("Click a face to select its brush (Alt+click: select the root)");
