@@ -780,19 +780,23 @@ TEST_CASE("The cylinder brush has center, radius and bulge handles", "[shapes][h
 {
     HandleFixture<CsgCylinderBrush> f;
     auto handles = f.Handles();
-    CHECK(GetIds(handles) == ea::vector<unsigned>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+    // One height segment has no ring row at mid height: no bulge handle.
+    CHECK(GetIds(handles) == ea::vector<unsigned>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12});
     CHECK(FindHandle(handles, 0)->kind_ == CsgShapeHandleKind::Point);
     CHECK(FindHandle(handles, 1)->position_ == Vector3(0.0f, 0.5f, 0.0f));
     CHECK(FindHandle(handles, 2)->position_ == Vector3(0.5f, -0.5f, 0.0f));
     CHECK(FindHandle(handles, 3)->position_ == Vector3(-0.5f, -0.5f, 0.0f));
     CHECK(FindHandle(handles, 4)->position_ == Vector3(0.0f, -0.5f, 0.5f));
     CHECK(FindHandle(handles, 9)->position_ == Vector3(0.0f, 0.5f, -0.5f));
-    CHECK(FindHandle(handles, 10)->position_ == Vector3(0.5f, 0.0f, 0.0f));
-    CHECK(FindHandle(handles, 10)->axis_ == Vector3(1, 0, 0));
     CHECK(FindHandle(handles, 5)->axis_ == Vector3(0, 0, -1));
 
     // The handles are on the mesh. The middle ring needs 2 height segments.
+    f.brush->SetHeightSegments(3);
+    CHECK_FALSE(FindHandle(f.Handles(), 10));
     f.brush->SetHeightSegments(2);
+    handles = f.Handles();
+    CHECK(FindHandle(handles, 10)->position_ == Vector3(0.5f, 0.0f, 0.0f));
+    CHECK(FindHandle(handles, 10)->axis_ == Vector3(1, 0, 0));
     f.brush->SetBulge(0.5f);
     CsgShapeMesh mesh;
     REQUIRE(CsgGenerateCylinder(f.brush->GetParams(), mesh));
@@ -837,11 +841,16 @@ TEST_CASE("Cylinder handle moves", "[shapes][handles]")
 
     SECTION("The bulge handle gives the expected bulge")
     {
+        f.brush->SetHeightSegments(2);
+        const CsgCylinderParams before = f.brush->GetParams();
         REQUIRE(f.brush->MoveHandles({10}, Vector3(0.25f, 3.0f, 3.0f)));
         CHECK(f.brush->GetBulge() == Catch::Approx(0.5f));
         f.brush->SetParams(before);
         REQUIRE(f.brush->MoveHandles({10}, Vector3(100.0f, 0.0f, 0.0f)));
         CHECK(f.brush->GetBulge() == CsgCylinderParams::MaxBulge);
+        // One height segment has no bulge row: the move is refused.
+        f.brush->SetHeightSegments(1);
+        CHECK_FALSE(f.brush->MoveHandles({10}, Vector3(0.25f, 0.0f, 0.0f)));
     }
 
     SECTION("A move that makes the shape not valid returns false")
@@ -864,6 +873,7 @@ TEST_CASE("Cylinder handle moves", "[shapes][handles]")
     SECTION("The radius of a cone end has no handle and the ids stay stable")
     {
         CsgCylinderParams cone = before;
+        cone.heightSegments_ = 2;
         cone.bottomRadius_ = Vector2::ZERO;
         f.brush->SetParams(cone);
         REQUIRE(f.brush->IsShapeValid());
@@ -891,9 +901,11 @@ TEST_CASE("The ring brush has 4 handles and the arc end matches the generated ar
     f.brush->SetRadius(0.8f);
     const auto handles = f.Handles();
     CHECK(GetIds(handles) == ea::vector<unsigned>{0, 1, 2, 3});
-    CHECK(handles[0].position_ == Vector3(0.8f, 0.0f, 0.0f));
-    CHECK(handles[1].position_ == Vector3(0.8f + 0.15f, 0.0f, 0.0f));
-    CHECK(handles[2].position_ == Vector3(0.8f, 0.15f, 0.0f));
+    // These handles sit at half the arc (45 degrees).
+    const Vector3 radial(std::cos(M_PI / 4), 0.0f, std::sin(M_PI / 4));
+    CHECK(IsNear(handles[0].position_, radial * 0.8f));
+    CHECK(IsNear(handles[1].position_, radial * (0.8f + 0.15f)));
+    CHECK(IsNear(handles[2].position_, radial * 0.8f + Vector3(0.0f, 0.15f, 0.0f)));
     CHECK(handles[2].axis_ == Vector3(0, 1, 0));
 
     CsgShapeMesh mesh;
@@ -924,10 +936,12 @@ TEST_CASE("Ring handle moves", "[shapes][handles]")
     f.brush->SetArc(90.0f);
     const CsgRingParams before = f.brush->GetParams();
 
-    REQUIRE(f.brush->MoveHandles({0}, Vector3(0.1f, 4.0f, 4.0f)));
+    const Vector3 radial(std::cos(M_PI / 4), 0.0f, std::sin(M_PI / 4));
+    const Vector3 side(-radial.z_, 4.0f, radial.x_);
+    REQUIRE(f.brush->MoveHandles({0}, radial * 0.1f + side * 4.0f));
     CHECK(f.brush->GetRadius() == Catch::Approx(0.6f));
     f.brush->SetParams(before);
-    REQUIRE(f.brush->MoveHandles({1}, Vector3(0.05f, 4.0f, 4.0f)));
+    REQUIRE(f.brush->MoveHandles({1}, radial * 0.05f + side * 4.0f));
     CHECK(f.brush->GetTubeRadius().x_ == Catch::Approx(0.2f));
     CHECK(f.brush->GetTubeRadius().y_ == Catch::Approx(0.15f));
     f.brush->SetParams(before);
@@ -1514,8 +1528,10 @@ TEST_CASE("Arch handle moves", "[shapes][handles]")
     const auto startHandles = f.Handles();
 
     REQUIRE(f.brush->MoveHandles({0}, Vector3(0.2f, 4.0f, 4.0f)));
-    CHECK(f.brush->GetRadius().x_ == Catch::Approx(1.2f));
+    // The handle follows the move by the same distance although the radius changes by more.
+    CHECK(f.brush->GetRadius().x_ > 1.2f);
     CHECK(f.brush->GetRadius().y_ == 1.0f);
+    CHECK(IsNear(f.Handles()[0].position_, startHandles[0].position_ + Vector3(0.2f, 0.0f, 0.0f)));
     f.brush->SetParams(start);
     REQUIRE(f.brush->MoveHandles({1}, Vector3(4.0f, 0.3f, 4.0f)));
     CHECK(f.brush->GetRadius().y_ == Catch::Approx(1.3f));
@@ -1729,7 +1745,7 @@ TEST_CASE("Cylinder radius and scale handles lie on the polygon boundary", "[sha
                 f.brush->SetParams(params);
                 INFO("Segments " << segments << " start " << start << " face " << face);
                 const auto handles = f.Handles();
-                REQUIRE(handles.size() == 13);
+                REQUIRE(handles.size() == 12);
                 for (const bool top : {false, true})
                 {
                     const ea::vector<Vector2> ring = GetEndRing(f.brush->GetParams(), top);
@@ -1831,7 +1847,7 @@ TEST_CASE("Cylinder scale handle collapses to an apex and grows back", "[shapes]
 
     // The apex: no radius handles for the top, and the scale handle sits at the end center.
     const auto apexHandles = f.Handles();
-    CHECK(GetIds(apexHandles) == ea::vector<unsigned>{0, 1, 2, 3, 4, 5, 10, 11, 12});
+    CHECK(GetIds(apexHandles) == ea::vector<unsigned>{0, 1, 2, 3, 4, 5, 11, 12});
     const CsgShapeHandle apex = *FindHandle(apexHandles, 12);
     CHECK(apex.position_ == params.topCenter_);
     CHECK(IsNear(apex.axis_, Vector3(1.0f, 0.0f, 1.0f).Normalized(), 1e-6f));
@@ -1847,7 +1863,7 @@ TEST_CASE("Cylinder scale handle collapses to an apex and grows back", "[shapes]
     CHECK(radius.x_ > 0.0f);
     const CsgShapeHandle grown = *FindHandle(f.Handles(), 12);
     CHECK(IsNear(grown.position_ - apex.position_, apex.axis_ * 0.3f, 1e-5f));
-    CHECK(f.Handles().size() == 13);
+    CHECK(f.Handles().size() == 12);
 
     // Both ends: the bottom becomes an apex too, then the shape is not valid and the move returns false.
     f.brush->SetParams(params);
@@ -2015,6 +2031,7 @@ TEST_CASE("Every shape declares handle groups that partition its handle ids", "[
     SECTION("Cylinder with a bulge")
     {
         HandleFixture<CsgCylinderBrush> f;
+        f.brush->SetHeightSegments(2);
         f.brush->SetBulge(0.5f);
         CheckGroupTable(f, cylinderTable, true);
         CHECK(f.Handles().size() == 13);

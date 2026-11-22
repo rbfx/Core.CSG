@@ -122,9 +122,14 @@ void CsgRingBrush::GetHandles(ea::vector<CsgShapeHandle>& handles) const
         handle.group_ = "Shape";
         handles.push_back(handle);
     };
-    add(0, "Radius", Vector3(radius, 0.0f, 0.0f), Vector3(1, 0, 0));
-    add(1, "Tube Radial", Vector3(radius + tube.x_, 0.0f, 0.0f), Vector3(1, 0, 0));
-    add(2, "Tube Axial", Vector3(radius, tube.y_, 0.0f), Vector3(0, 1, 0));
+    // These handles sit at half the arc. At arc 360 they do not overlap the Arc End handle at angle 360.
+    const double mid = GetArcEndAngle(params_.arc_) * 0.5;
+    const float mc = static_cast<float>(std::cos(mid));
+    const float ms = static_cast<float>(std::sin(mid));
+    const Vector3 radial(mc, 0.0f, ms);
+    add(0, "Radius", radial * radius, radial);
+    add(1, "Tube Radial", radial * (radius + tube.x_), radial);
+    add(2, "Tube Axial", radial * radius + Vector3(0.0f, tube.y_, 0.0f), Vector3(0, 1, 0));
 
     const double angle = GetArcEndAngle(params_.arc_);
     const double c = std::cos(angle);

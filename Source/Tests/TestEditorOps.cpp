@@ -1341,7 +1341,7 @@ TEST_CASE("QueryShapeHandles and MoveShapeHandles work on a sphere, a cylinder a
     CHECK_FALSE(MoveShapeHandles(sphere, {0}, Vector3(M_INFINITY, 0.0f, 0.0f)));
 
     auto* cylinder = AddShapeBrush<CsgCylinderBrush>(f);
-    CHECK(QueryShapeHandles(cylinder).handles_.size() == 13);
+    CHECK(QueryShapeHandles(cylinder).handles_.size() == 12);
     CHECK(MoveShapeHandles(cylinder, {1}, Vector3(0.0f, 0.5f, 0.0f)));
     CHECK(cylinder->GetAttribute("Top Center").GetVector3().Equals(Vector3(0.0f, 1.0f, 0.0f)));
     // The top center on the bottom center gives no height.
@@ -1349,7 +1349,7 @@ TEST_CASE("QueryShapeHandles and MoveShapeHandles work on a sphere, a cylinder a
 
     auto* ring = AddShapeBrush<CsgRingBrush>(f);
     CHECK(QueryShapeHandles(ring).handles_.size() == 4);
-    CHECK(MoveShapeHandles(ring, {0}, Vector3(0.1f, 0.0f, 0.0f)));
+    CHECK(MoveShapeHandles(ring, {0}, Vector3(-0.1f, 0.0f, 0.0f)));
     CHECK(ring->GetAttribute("Radius").GetFloat() == Catch::Approx(0.6f));
     CHECK_FALSE(MoveShapeHandles(ring, {0}, Vector3::ZERO));
     CHECK(errors.GetCount() == 0);

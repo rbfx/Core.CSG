@@ -155,7 +155,13 @@ bool CsgArchBrush::MoveHandles(const ea::vector<unsigned>& ids, const Vector3& l
         const float change = localDelta.DotProduct(handles[id].axis_);
         switch (id)
         {
-        case 0: params.radius_.x_ += change; break;
+        case 0:
+        {
+            // The handle x is rx * cos(a0). Divide by the cosine, but not near 90 degrees.
+            const double cosStart = std::cos(GetArchStartAngle(params_.arc_));
+            params.radius_.x_ += cosStart > 1e-3 ? static_cast<float>(change / cosStart) : change;
+            break;
+        }
         case 1: params.radius_.y_ += change; break;
         case 2: params.thickness_ += change; break;
         case 3:

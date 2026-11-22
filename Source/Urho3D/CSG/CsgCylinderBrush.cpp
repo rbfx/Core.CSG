@@ -130,6 +130,12 @@ constexpr double ExactPi = 3.14159265358979323846;
 /// The minimum mean X radius for the bulge handle.
 constexpr float MinBulgeRadius = 0.001f;
 
+/// The generator bulges only the ring rows. A row at mid height needs an even count of at least 2.
+bool HasBulgeRow(const CsgCylinderParams& params)
+{
+    return params.heightSegments_ >= 2 && params.heightSegments_ % 2 == 0;
+}
+
 /// The outward direction of a radius handle: +X, -X, +Z, -Z.
 Vector3 GetRadiusDirection(unsigned index)
 {
@@ -222,7 +228,8 @@ void CsgCylinderBrush::GetHandles(ea::vector<CsgShapeHandle>& handles) const
         }
     }
     const float radiusMid = GetMeanRadiusX(params_);
-    if (radiusMid > MinBulgeRadius)
+    // The bulge acts on ring rows only. The mid height needs a ring row: an even count of at least 2.
+    if (radiusMid > MinBulgeRadius && HasBulgeRow(params_))
     {
         CsgShapeHandle handle;
         handle.id_ = BulgeHandle;
@@ -230,7 +237,8 @@ void CsgCylinderBrush::GetHandles(ea::vector<CsgShapeHandle>& handles) const
         handle.kind_ = CsgShapeHandleKind::Axis;
         handle.axis_ = Vector3(1, 0, 0);
         handle.position_ = (params_.bottomCenter_ + params_.topCenter_) * 0.5f
-            + handle.axis_ * (radiusMid * (1.0f + params_.bulge_));
+            + handle.axis_ * (radiusMid * (1.0f + params_.bulge_)
+                * static_cast<float>(GetPolygonRayDistance(params_, 0)));
         handle.group_ = (handle.id_ <= 1 || handle.id_ >= 11) ? "Ends" : "Radius";
         handles.push_back(handle);
     }
@@ -317,9 +325,9 @@ bool CsgCylinderBrush::MoveHandles(const ea::vector<unsigned>& ids, const Vector
         else if (id == BulgeHandle)
         {
             const float radiusMid = GetMeanRadiusX(params_);
-            if (!(radiusMid > MinBulgeRadius))
+            if (!(radiusMid > MinBulgeRadius) || !HasBulgeRow(params_))
                 return false;
-            params.bulge_ += localDelta.x_ / radiusMid;
+            params.bulge_ += localDelta.x_ / (radiusMid * static_cast<float>(GetPolygonRayDistance(params_, 0)));
         }
         else
             return false;
