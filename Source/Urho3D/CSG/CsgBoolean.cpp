@@ -361,8 +361,15 @@ void ClassifyElements(const Corefinement& core, const Mesh& mesh, CsgOperandElem
             continue;
         }
         bool inside = false;
-        const ExactResult result =
+        ExactResult result =
             ClassifyElementExact(core, s, best, *o.elements_[best].polygon_, otherMesh, second, inside);
+        // A face with welded ids has a loop shorter than its polygon. Try the other exact elements of the patch.
+        for (int e = 0; e < elementCount && result == ExactResult::Mismatch; ++e)
+        {
+            if (e == best || find(e) != root || !HasGridArea(core, s, e))
+                continue;
+            result = ClassifyElementExact(core, s, e, *o.elements_[e].polygon_, otherMesh, second, inside);
+        }
         if (result != ExactResult::Done)
         {
             // A polygon that does not match its loop, or a triangulation with zero exact area, has no exact test.
