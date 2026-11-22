@@ -1575,7 +1575,11 @@ private:
     /// cycle stays one loop. The test of the area sign is exact.
     void AddCycle(const int* ids, int count, bool touchesBoundary)
     {
-        for (int i = 0; i < count; ++i)
+        // A sorted copy shows a repeated id in O(n log n). The pair scan runs only when an id repeats.
+        ea::vector<int> sorted(ids, ids + count);
+        ea::sort(sorted.begin(), sorted.end());
+        const bool repeated = ea::adjacent_find(sorted.begin(), sorted.end()) != sorted.end();
+        for (int i = 0; repeated && i < count; ++i)
         {
             for (int j = i + 1; j < count; ++j)
             {

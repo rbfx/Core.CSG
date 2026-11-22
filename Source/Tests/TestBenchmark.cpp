@@ -27,6 +27,12 @@
 
 #include <catch2/catch_amalgamated.hpp>
 
+#include <EASTL/algorithm.h>
+#include <Urho3D/Math/Vector2.h>
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
 #include <vector>
 
 using namespace Urho3D;
@@ -45,6 +51,18 @@ SolidPtr MakeSolid(ea::vector<CsgPolygon>&& polygons)
 SolidPtr MakeBox(const Vector3& center, unsigned shared, const Matrix3x4& transform = Matrix3x4::IDENTITY)
 {
     return MakeSolid(MakeBoxPolygons(center, Vector3(1.0f, 1.0f, 1.0f), shared, transform));
+}
+
+CsgPolygon MakePolygon(ea::span<const Vector3> positions, unsigned shared)
+{
+    ea::vector<ModelVertex> vertices;
+    for (const Vector3& position : positions)
+    {
+        ModelVertex vertex;
+        vertex.SetPosition(position);
+        vertices.push_back(vertex);
+    }
+    return CsgPolygon(ea::move(vertices), shared);
 }
 
 SolidPtr Run(const SolidPtr& a, const SolidPtr& b, CsgOperation operation)
@@ -136,4 +154,92 @@ TEST_CASE("benchmark: booleans", "[.benchmark]")
             result = Run(result, chain[i], CsgOperation::Union);
         return result;
     };
+}
+
+// Timing of two bad cases of RBFX-22 and RBFX-23. The test prints the times. The assertions do not use time.
+// Run it with: Tests.CSG "[.perf]"
+TEST_CASE("perf: cylinder cut and T-junction run", "[.perf]")
+{
+    const auto timeMs = [](auto&& function)
+    {
+        const auto start = std::chrono::steady_clock::now();
+        function();
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    };
+
+    // A cylinder with 4096 sides cuts two faces of a box. Each cut face has a cycle of 4096 ids.
+    const unsigned sides = 4096;
+    ea::vector<CsgPolygon> cylinder;
+    {
+        const float radius = 0.5f;
+        const auto ring = [&](unsigned i, float z)
+        {
+            const float a = 2.0f * M_PI * static_cast<float>(i % sides) / static_cast<float>(sides);
+            return Vector3(radius * std::cos(a), radius * std::sin(a), z);
+        };
+        ea::vector<Vector3> top, bottom;
+        for (unsigned i = 0; i < sides; ++i)
+        {
+            top.push_back(ring(i, 2.0f));
+            bottom.push_back(ring(sides - i, -2.0f));
+            const Vector3 quad[4] = {ring(i, -2.0f), ring(i + 1, -2.0f), ring(i + 1, 2.0f), ring(i, 2.0f)};
+            cylinder.push_back(MakePolygon(quad, 2));
+        }
+        cylinder.push_back(MakePolygon(top, 2));
+        cylinder.push_back(MakePolygon(bottom, 2));
+    }
+    const auto box = MakeBox(Vector3::ZERO, 1);
+    const auto cylinderSolid = MakeSolid(ea::move(cylinder));
+    SolidPtr cut;
+    const double cylinderMs = timeMs([&] { cut = Run(box, cylinderSolid, CsgOperation::DifferenceAB); });
+    REQUIRE(cut->FaceCount() > 0);
+    printf("PERF cylinder4096 difference: %.2f ms, faces %u\n", cylinderMs, cut->FaceCount());
+
+    // A comb prism crosses an edge of the box face z = 1 at 2000 points. The chain of a triangle has 2000 ids.
+    ea::vector<CsgPolygon> comb;
+    {
+        const unsigned zigzag = 2000;
+        ea::vector<Vector2> outline;
+        for (unsigned i = 0; i < zigzag; ++i)
+            outline.emplace_back(-0.9f + 1.8f * static_cast<float>(i) / static_cast<float>(zigzag - 1), i % 2 ? 1.2f : 0.8f);
+        outline.emplace_back(0.9f, 2.0f);
+        outline.emplace_back(-0.9f, 2.0f);
+        ea::vector<Vector3> top, bottom;
+        for (unsigned i = 0; i < outline.size(); ++i)
+        {
+            const Vector2 a = outline[i];
+            const Vector2 b = outline[(i + 1) % outline.size()];
+            top.push_back(Vector3(a.x_, a.y_, 1.5f));
+            bottom.push_back(Vector3(a.x_, a.y_, 0.5f));
+            const Vector3 quad[4] = {
+                Vector3(a.x_, a.y_, 0.5f), Vector3(b.x_, b.y_, 0.5f), Vector3(b.x_, b.y_, 1.5f), Vector3(a.x_, a.y_, 1.5f)};
+            comb.push_back(MakePolygon(quad, 3));
+        }
+        ea::reverse(bottom.begin(), bottom.end());
+        comb.push_back(MakePolygon(top, 3));
+        comb.push_back(MakePolygon(bottom, 3));
+    }
+    SolidPtr combSolid;
+    printf("PERF comb operand build: %.2f ms\n", timeMs([&] { combSolid = MakeSolid(ea::move(comb)); }));
+    SolidPtr combCut;
+    const double combMs = timeMs([&] { combCut = Run(box, combSolid, CsgOperation::DifferenceAB); });
+    REQUIRE(combCut->FaceCount() > 0);
+    printf("PERF comb 2000 difference: %.2f ms, faces %u\n", combMs, combCut->FaceCount());
+
+    // A box face with 500 extra corners on one straight edge.
+    ea::vector<CsgPolygon> polygons = MakeBoxPolygons(Vector3::ZERO, Vector3(1.0f, 1.0f, 1.0f), 1);
+    {
+        ea::vector<Vector3> positions;
+        positions.push_back(Vector3(-1.0f, -1.0f, 1.0f));
+        for (unsigned i = 1; i <= 500; ++i)
+            positions.push_back(Vector3(-1.0f + 2.0f * static_cast<float>(i) / 501.0f, -1.0f, 1.0f));
+        positions.push_back(Vector3(1.0f, -1.0f, 1.0f));
+        positions.push_back(Vector3(1.0f, 1.0f, 1.0f));
+        positions.push_back(Vector3(-1.0f, 1.0f, 1.0f));
+        polygons[0] = MakePolygon(positions, 1);
+    }
+    SolidPtr junction;
+    const double junctionMs = timeMs([&] { junction = MakeSolid(ea::move(polygons)); });
+    REQUIRE(junction->FaceCount() > 0);
+    printf("PERF T-junction run 500: %.2f ms, faces %u\n", junctionMs, junction->FaceCount());
 }
