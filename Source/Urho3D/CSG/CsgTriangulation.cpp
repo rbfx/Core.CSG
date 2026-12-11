@@ -627,9 +627,9 @@ struct FlatTriangle
 {
     unsigned geometry_;
     unsigned triangle_;
-    Vector3 from_;
-    Vector3 middle_;
-    Vector3 to_;
+    Vector3 from_{};
+    Vector3 middle_{};
+    Vector3 to_{};
 };
 
 /// Return true and the flat triangle parts if the three positions are three distinct points on one line.

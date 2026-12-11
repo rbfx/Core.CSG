@@ -68,7 +68,7 @@ public:
     /// A procedural brush with a null `model` is invalid. It gives no operand until it is valid again.
     /// For a generated model, an empty or missing material slot uses the default material.
     /// @nobind
-    virtual bool GetGeneratedModel(SharedPtr<Model>& model) const { return false; }
+    virtual bool GetGeneratedModel(SharedPtr<Model>& /*model*/) const { return false; }
 
 protected:
     /// Mark the brush dirty and request a rebuild of the root.

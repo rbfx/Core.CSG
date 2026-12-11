@@ -178,7 +178,7 @@ bool CsgProceduralBrush::PrepareHandleMove(
     return true;
 }
 
-void CsgProceduralBrush::HandleQueryHandles(StringHash eventType, VariantMap& eventData)
+void CsgProceduralBrush::HandleQueryHandles(StringHash /*eventType*/, VariantMap& eventData)
 {
     using namespace CsgShapeQueryHandles;
     using namespace CsgShapeProtocol;
@@ -221,7 +221,7 @@ void CsgProceduralBrush::HandleQueryHandles(StringHash eventType, VariantMap& ev
     eventData[P_CAGE] = cage;
 }
 
-void CsgProceduralBrush::HandleMoveHandles(StringHash eventType, VariantMap& eventData)
+void CsgProceduralBrush::HandleMoveHandles(StringHash /*eventType*/, VariantMap& eventData)
 {
     using namespace CsgShapeMoveHandles;
 
@@ -248,7 +248,7 @@ void CsgProceduralBrush::HandleMoveHandles(StringHash eventType, VariantMap& eve
     eventData[P_ACCEPTED] = accepted;
 }
 
-void CsgProceduralBrush::HandleRecenter(StringHash eventType, VariantMap& eventData)
+void CsgProceduralBrush::HandleRecenter(StringHash /*eventType*/, VariantMap& eventData)
 {
     using namespace CsgShapeRecenter;
 

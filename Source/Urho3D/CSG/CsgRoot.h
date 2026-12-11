@@ -303,9 +303,9 @@ private:
         /// True if the build failed. The model is empty and the output must not change.
         bool failed_{};
         /// The component of each geometry of the model.
-        ea::vector<unsigned> components_;
+        ea::vector<unsigned> components_{};
         /// The pick table of the model.
-        CsgPickTable pickTable_;
+        CsgPickTable pickTable_{};
     };
 
     /// Result of a bake. It replaces the base operand until the base model or the epsilon changes.

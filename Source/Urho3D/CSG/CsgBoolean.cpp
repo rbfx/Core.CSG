@@ -451,7 +451,7 @@ bool InThickSurface(const Mesh& other, const CsgGridPoint& p, double maxFaceExte
 /// operand can lie on the wrong side of the exact surface. So the function classifies the first vertex clear of
 /// the thickness. If no vertex is clear, it classifies the first vertex.
 /// If no face of the component has a loop, the component has no side: the function counts it and returns None.
-ComponentSide ClassifyComponent(const Corefinement& core, const Mesh& mesh, unsigned component, const Mesh& other, bool second)
+ComponentSide ClassifyComponent(const Corefinement& /*core*/, const Mesh& mesh, unsigned component, const Mesh& other, bool second)
 {
     const ea::span<const unsigned> componentStart = mesh.solid_.GetComponentStart();
     const ea::span<const unsigned> componentFaces = mesh.solid_.GetComponentFaces();
@@ -1388,7 +1388,7 @@ void AppendRegion(const Corefinement& core, const CsgBooleanScratch& s, const ea
 /// the exact clean-up. The result path has no float repair. If the exact surface is not closed, the result reports
 /// IsClosed() false.
 void ClassifyAndEmit(const Corefinement& core, const SharedPtr<const CsgSolid>& a, const SharedPtr<const CsgSolid>& b,
-    CsgOperation operation, float epsilon, CsgSolid::Builder& result, CsgBooleanScratch& s)
+    CsgOperation operation, float /*epsilon*/, CsgSolid::Builder& result, CsgBooleanScratch& s)
 {
     for (int index = 0; index < 2; ++index)
     {

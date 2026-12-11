@@ -290,19 +290,6 @@ Node* GetOrCreateTemporaryChild(Node* parent, const ea::string& name)
     return child;
 }
 
-void SetStaticModelMaterials(StaticModel* staticModel, const ea::vector<SharedPtr<Material>>& materials)
-{
-    if (!staticModel)
-        return;
-
-    const unsigned numGeometries = staticModel->GetNumGeometries();
-    for (unsigned i = 0; i < numGeometries; ++i)
-    {
-        Material* material = i < materials.size() ? materials[i].Get() : nullptr;
-        staticModel->SetMaterial(i, material);
-    }
-}
-
 } // namespace
 
 CsgRoot::CsgRoot(Context* context)
@@ -363,7 +350,7 @@ void CsgRoot::OnSceneSet(Scene* previousScene, Scene* scene)
     UpdateSubscriptions();
 }
 
-void CsgRoot::OnMarkedDirty(Node* node)
+void CsgRoot::OnMarkedDirty(Node* /*node*/)
 {
     // Node::MarkDirty calls this when a listened node becomes dirty. A move of the root marks the brushes dirty too.
     // The check compares the local transforms of the brushes later. A move of the root changes no operand.

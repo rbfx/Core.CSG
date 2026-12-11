@@ -2043,7 +2043,6 @@ void CsgSolid::Builder::CancelTriangles()
     for (unsigned face = firstFace; face < endFace; ++face)
         regionCorners += faces_[face]->vertices_.size();
     const bool hasIds = exactIds_.size() == cornerBase + regionCorners;
-    const bool hasGrid = grid_.size() == cornerBase + regionCorners;
 
     // Two triangles cancel only if they have the same exact ids: then their edges cancel as well. A region without
     // ids uses the grid points of the positions.

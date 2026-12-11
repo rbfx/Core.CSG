@@ -32,7 +32,7 @@ enum class CsgOperation
     Intersection,
 };
 
-static const char* CsgOperationNames[] = {
+inline const char* CsgOperationNames[] = {
     "Union",
     "DifferenceAB",
     "Intersection",
@@ -48,7 +48,7 @@ enum class CsgUvMode
     Root,
 };
 
-static const char* CsgUvModeNames[] = {
+inline const char* CsgUvModeNames[] = {
     "Local",
     "Root",
     nullptr

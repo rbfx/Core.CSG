@@ -16,7 +16,7 @@ void RegisterPluginObjects(PluginApplication& plugin)
     RegisterCsgLibrary(plugin);
 }
 
-void UnregisterPluginObjects(PluginApplication& plugin)
+void UnregisterPluginObjects(PluginApplication& /*plugin*/)
 {
 }
 
