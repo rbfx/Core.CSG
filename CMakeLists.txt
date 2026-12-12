@@ -4,7 +4,7 @@
 
 cmake_minimum_required(VERSION 3.21)
 
-project(RbfxCsg LANGUAGES CXX)
+project(Plugin.Core.CSG LANGUAGES CXX)
 
 # C++17 is required for this project.
 set (CMAKE_CXX_STANDARD 17)
@@ -26,7 +26,7 @@ if (PROJECT_IS_TOP_LEVEL)
     create_symlink(${Urho3D_PACKAGE_ROOT}/bin/CoreData ${CMAKE_BINARY_DIR}/../CoreData)
     create_symlink(${Urho3D_PACKAGE_ROOT}/bin/Data ${CMAKE_BINARY_DIR}/../Data)
     create_symlink(${Urho3D_PACKAGE_ROOT}/bin/EditorData ${CMAKE_BINARY_DIR}/../EditorData)
-    create_symlink(${RbfxCsg_SOURCE_DIR}/Project/Data ${CMAKE_BINARY_DIR}/../ProjectData)
+    create_symlink(${PROJECT_SOURCE_DIR}/Project/Data ${CMAKE_BINARY_DIR}/../ProjectData)
 endif ()
 
 # Exact CSG arithmetic needs strict floating point rules.
@@ -43,15 +43,15 @@ set (CSG_WARNING_OPTIONS
 )
 
 # CSG plugin.
-add_subdirectory(Source/Urho3D/CSG)
+add_subdirectory(Plugins/Core.CSG)
 
 # CSG addon of the editor. It is a static library. It is present only if the editor library is present.
-add_subdirectory(Source/Urho3D/CSGEditor)
+add_subdirectory(Plugins/Core.CSG.Editor)
 
 
 # CSG tests.
-option (RBFXCSG_TESTING "Build CSG tests" ${PROJECT_IS_TOP_LEVEL})
-if (RBFXCSG_TESTING AND NOT EMSCRIPTEN AND NOT MOBILE AND NOT UWP AND NOT IOS)
+option (CSG_TESTING "Build CSG tests" ${PROJECT_IS_TOP_LEVEL})
+if (CSG_TESTING AND NOT EMSCRIPTEN AND NOT MOBILE AND NOT UWP AND NOT IOS)
     enable_testing ()
     add_subdirectory (Source/Tests)
 endif ()

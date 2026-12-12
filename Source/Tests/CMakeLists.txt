@@ -32,35 +32,35 @@ set (SOURCE_FILES
     TestModelMeasure.h
 )
 
-# The tests compile the needed CSG sources directly. They do not link Plugin.CSG.
+# The tests compile the needed CSG sources directly. They do not link Plugin.Core.CSG.
 # This keeps the tests independent from the plugin entry point and from the plugin loader.
-# CSG_SOURCE_FILES comes from Source/Urho3D/CSG/CMakeLists.txt.
+# CSG_SOURCE_FILES comes from Plugins/Core.CSG/CMakeLists.txt.
 
 # The editor scene functions use reflection only. The tests compile them directly.
 set (CSG_EDITOR_SOURCE_FILES
-    ${RbfxCsg_SOURCE_DIR}/Source/Urho3D/CSGEditor/CsgEditorOps.cpp
-    ${RbfxCsg_SOURCE_DIR}/Source/Urho3D/CSGEditor/CsgShapeEditOps.cpp
+    ${PROJECT_SOURCE_DIR}/Plugins/Core.CSG.Editor/CsgEditorOps.cpp
+    ${PROJECT_SOURCE_DIR}/Plugins/Core.CSG.Editor/CsgShapeEditOps.cpp
 )
 
 add_executable (${TARGET_NAME} ${SOURCE_FILES} ${CSG_SOURCE_FILES} ${CSG_EDITOR_SOURCE_FILES})
 target_link_libraries (${TARGET_NAME} PRIVATE Urho3D catch2)
 target_compile_features (${TARGET_NAME} PRIVATE cxx_std_17)
-target_compile_definitions (${TARGET_NAME} PRIVATE Plugin_RbfxCsg_EXPORT=1)
+target_compile_definitions (${TARGET_NAME} PRIVATE Plugin_Core_CSG_EXPORT=1)
 # The diagnostic tests ([.diagnose]) read counters inside the boolean. The plugin build does not define this macro.
 target_compile_definitions (${TARGET_NAME} PRIVATE CSG_DIAGNOSTICS=1)
-target_compile_definitions (${TARGET_NAME} PRIVATE CSG_SAMPLE_DATA_DIR="${RbfxCsg_SOURCE_DIR}/SampleData")
-target_compile_definitions (${TARGET_NAME} PRIVATE CSG_GOLDEN_DEFAULT_DIR="${RbfxCsg_SOURCE_DIR}/.backup/golden")
+target_compile_definitions (${TARGET_NAME} PRIVATE CSG_SAMPLE_DATA_DIR="${PROJECT_SOURCE_DIR}/SampleData")
+target_compile_definitions (${TARGET_NAME} PRIVATE CSG_GOLDEN_DEFAULT_DIR="${PROJECT_SOURCE_DIR}/.backup/golden")
 # The preset test loads the brush preset models from the CoreData of the engine package.
 target_compile_definitions (${TARGET_NAME} PRIVATE CSG_CORE_DATA_DIR="${Urho3D_PACKAGE_ROOT}/bin/CoreData")
 # CI sets this option. Then a missing preset model fails the test. The variable CSG_REQUIRE_CORE_DATA does the same at run time.
-option (RBFX_CSG_REQUIRE_CORE_DATA "Fail the preset test if a CoreData model is missing" OFF)
-if (RBFX_CSG_REQUIRE_CORE_DATA)
+option (CSG_REQUIRE_CORE_DATA "Fail the preset test if a CoreData model is missing" OFF)
+if (CSG_REQUIRE_CORE_DATA)
     target_compile_definitions (${TARGET_NAME} PRIVATE CSG_REQUIRE_CORE_DATA=1)
 endif ()
 target_compile_options (${TARGET_NAME} PRIVATE ${CSG_STRICT_FP_OPTIONS} ${CSG_WARNING_OPTIONS})
 if (CSG_EXACT_USE_DOUBLE)
     target_compile_definitions (${TARGET_NAME} PRIVATE CSG_EXACT_USE_DOUBLE=1)
 endif ()
-target_include_directories (${TARGET_NAME} PRIVATE ${RbfxCsg_SOURCE_DIR}/Source ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories (${TARGET_NAME} PRIVATE ${PROJECT_SOURCE_DIR}/Plugins ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_test (NAME ${TARGET_NAME} COMMAND ${TARGET_NAME})

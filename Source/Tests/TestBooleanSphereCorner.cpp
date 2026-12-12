@@ -4,11 +4,11 @@
 
 // Robustness tests: a procedural box minus a procedural sphere near a corner of the box.
 
-#include "Urho3D/CSG/Csg.h"
-#include "Urho3D/CSG/CsgCorefine.h"
-#include "Urho3D/CSG/CsgShapes.h"
-#include "Urho3D/CSG/CsgSolid.h"
-#include "Urho3D/CSG/CsgTriangulation.h"
+#include "Core.CSG/Csg.h"
+#include "Core.CSG/CsgCorefine.h"
+#include "Core.CSG/CsgShapes.h"
+#include "Core.CSG/CsgSolid.h"
+#include "Core.CSG/CsgTriangulation.h"
 
 #include "TestGeometry.h"
 

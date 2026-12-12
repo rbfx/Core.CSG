@@ -6,8 +6,8 @@
 
 #pragma once
 
-#include "Urho3D/CSG/CsgBrush.h"
-#include "Urho3D/CSG/CsgOperationColor.h"
+#include "Core.CSG/CsgBrush.h"
+#include "Core.CSG/CsgOperationColor.h"
 
 #include <Urho3D/Core/Context.h>
 #include <Urho3D/Graphics/Model.h>

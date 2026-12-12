@@ -4,7 +4,7 @@
 
 #include "TestGeometry.h"
 
-#include "Urho3D/CSG/CsgCommon.h"
+#include "Core.CSG/CsgCommon.h"
 
 #include <catch2/catch_amalgamated.hpp>
 

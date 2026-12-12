@@ -17,9 +17,9 @@
 //   rotated coplanar union                   540.4 us     445.9 us
 //   union chain of 8 brushes                 1.453 ms     1.466 ms
 
-#include "Urho3D/CSG/Csg.h"
-#include "Urho3D/CSG/CsgBoolean.h"
-#include "Urho3D/CSG/CsgSolid.h"
+#include "Core.CSG/Csg.h"
+#include "Core.CSG/CsgBoolean.h"
+#include "Core.CSG/CsgSolid.h"
 
 #include "TestGeometry.h"
 

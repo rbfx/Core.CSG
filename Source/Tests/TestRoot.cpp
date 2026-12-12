@@ -4,22 +4,22 @@
 
 // Headless regression test for CsgRoot. The test uses no render device.
 
-#include "Urho3D/CSG/Csg.h"
-#include "Urho3D/CSG/CsgBoxBrush.h"
-#include "Urho3D/CSG/CsgBrush.h"
-#include "Urho3D/CSG/CsgCorefine.h"
-#include "Urho3D/CSG/CsgCylinderBrush.h"
-#include "Urho3D/CSG/CsgRingBrush.h"
-#include "Urho3D/CSG/CsgRoot.h"
-#include "Urho3D/CSG/CsgOperationColor.h"
-#include "Urho3D/CSG/CsgRootInternal.h"
-#include "Urho3D/CSG/CsgRootProtocol.h"
-#include "Urho3D/CSG/CsgShapes.h"
-#include "Urho3D/CSG/CsgSphereBrush.h"
-#include "Urho3D/CSG/CsgSolid.h"
-#include "Urho3D/CSG/CsgArchBrush.h"
-#include "Urho3D/CSG/CsgStairsBrush.h"
-#include "Urho3D/CSG/CsgWedgeBrush.h"
+#include "Core.CSG/Csg.h"
+#include "Core.CSG/CsgBoxBrush.h"
+#include "Core.CSG/CsgBrush.h"
+#include "Core.CSG/CsgCorefine.h"
+#include "Core.CSG/CsgCylinderBrush.h"
+#include "Core.CSG/CsgRingBrush.h"
+#include "Core.CSG/CsgRoot.h"
+#include "Core.CSG/CsgOperationColor.h"
+#include "Core.CSG/CsgRootInternal.h"
+#include "Core.CSG/CsgRootProtocol.h"
+#include "Core.CSG/CsgShapes.h"
+#include "Core.CSG/CsgSphereBrush.h"
+#include "Core.CSG/CsgSolid.h"
+#include "Core.CSG/CsgArchBrush.h"
+#include "Core.CSG/CsgStairsBrush.h"
+#include "Core.CSG/CsgWedgeBrush.h"
 #include "TestGeneratedBrush.h"
 
 #include <Urho3D/Core/Context.h>
@@ -2677,7 +2677,7 @@ SharedPtr<Model> LoadCoreDataModel(Context* context, const ea::string& name)
 }
 
 /// Return true if the preset test must find the CoreData models.
-/// The CMake option RBFX_CSG_REQUIRE_CORE_DATA or the environment variable CSG_REQUIRE_CORE_DATA sets it.
+/// The CMake option CSG_REQUIRE_CORE_DATA or the environment variable CSG_REQUIRE_CORE_DATA sets it.
 bool IsCoreDataRequired()
 {
 #ifdef CSG_REQUIRE_CORE_DATA

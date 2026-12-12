@@ -8,7 +8,7 @@
 
 #include "TestInt128.h"
 
-#include "Urho3D/CSG/CsgExact.h"
+#include "Core.CSG/CsgExact.h"
 
 namespace CsgTest
 {

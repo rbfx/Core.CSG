@@ -4,8 +4,8 @@
 
 #include "TestGeometry.h"
 
-#include "Urho3D/CSG/Csg.h"
-#include "Urho3D/CSG/CsgCommon.h"
+#include "Core.CSG/Csg.h"
+#include "Core.CSG/CsgCommon.h"
 
 #include <Urho3D/Core/Context.h>
 #include <Urho3D/Graphics/Geometry.h>

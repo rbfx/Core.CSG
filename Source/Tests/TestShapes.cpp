@@ -4,9 +4,9 @@
 
 // Tests for the procedural shape meshes. The tests use no render device.
 
-#include "Urho3D/CSG/Csg.h"
-#include "Urho3D/CSG/CsgShapes.h"
-#include "Urho3D/CSG/CsgSolid.h"
+#include "Core.CSG/Csg.h"
+#include "Core.CSG/CsgShapes.h"
+#include "Core.CSG/CsgSolid.h"
 #include "TestGeometry.h"
 
 #include <Urho3D/Core/Context.h>

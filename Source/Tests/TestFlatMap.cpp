@@ -2,7 +2,7 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-#include "Urho3D/CSG/CsgFlatMap.h"
+#include "Core.CSG/CsgFlatMap.h"
 
 #include <catch2/catch_amalgamated.hpp>
 

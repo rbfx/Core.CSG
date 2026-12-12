@@ -19,10 +19,10 @@
 // The environment variable CSG_GOLDEN_DIR selects the directory <dir>.
 // The name float or double follows CSG_EXACT_USE_DOUBLE.
 
-#include "Urho3D/CSG/Csg.h"
-#include "Urho3D/CSG/CsgBoolean.h"
-#include "Urho3D/CSG/CsgCorefine.h"
-#include "Urho3D/CSG/CsgSolid.h"
+#include "Core.CSG/Csg.h"
+#include "Core.CSG/CsgBoolean.h"
+#include "Core.CSG/CsgCorefine.h"
+#include "Core.CSG/CsgSolid.h"
 
 #include "TestGeometry.h"
 #include "TestInt128.h"

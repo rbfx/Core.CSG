@@ -2,8 +2,8 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-#include "Urho3D/CSG/CsgCorefine.h"
-#include "Urho3D/CSG/CsgSolid.h"
+#include "Core.CSG/CsgCorefine.h"
+#include "Core.CSG/CsgSolid.h"
 
 #include "TestExactReference.h"
 #include "TestGeometry.h"

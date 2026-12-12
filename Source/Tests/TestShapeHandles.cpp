@@ -4,18 +4,18 @@
 
 // Tests for the shape handles of the procedural brushes. The tests use no render device.
 
-#include "Urho3D/CSG/Csg.h"
-#include "Urho3D/CSG/CsgBoxBrush.h"
-#include "Urho3D/CSG/CsgCylinderBrush.h"
-#include "Urho3D/CSG/CsgRingBrush.h"
-#include "Urho3D/CSG/CsgRoot.h"
-#include "Urho3D/CSG/CsgShapeProtocol.h"
-#include "Urho3D/CSG/CsgShapes.h"
-#include "Urho3D/CSG/CsgSphereBrush.h"
-#include "Urho3D/CSG/CsgArchBrush.h"
-#include "Urho3D/CSG/CsgStairsBrush.h"
-#include "Urho3D/CSG/CsgWedgeBrush.h"
-#include "Urho3D/CSGEditor/CsgShapeEditOps.h"
+#include "Core.CSG/Csg.h"
+#include "Core.CSG/CsgBoxBrush.h"
+#include "Core.CSG/CsgCylinderBrush.h"
+#include "Core.CSG/CsgRingBrush.h"
+#include "Core.CSG/CsgRoot.h"
+#include "Core.CSG/CsgShapeProtocol.h"
+#include "Core.CSG/CsgShapes.h"
+#include "Core.CSG/CsgSphereBrush.h"
+#include "Core.CSG/CsgArchBrush.h"
+#include "Core.CSG/CsgStairsBrush.h"
+#include "Core.CSG/CsgWedgeBrush.h"
+#include "Core.CSG.Editor/CsgShapeEditOps.h"
 #include "TestGeneratedBrush.h"
 
 #include <Urho3D/Core/Context.h>

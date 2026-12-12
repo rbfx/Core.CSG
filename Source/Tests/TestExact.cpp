@@ -2,11 +2,11 @@
 // This work is licensed under the terms of the MIT license.
 // For a copy, see <https://opensource.org/licenses/MIT> or the accompanying LICENSE file.
 
-#include "Urho3D/CSG/CsgCorefine.h"
-#include "Urho3D/CSG/CsgExact.h"
-#include "Urho3D/CSG/CsgExactFilter.h"
-#include "Urho3D/CSG/CsgExpansion.h"
-#include "Urho3D/CSG/CsgSolid.h"
+#include "Core.CSG/CsgCorefine.h"
+#include "Core.CSG/CsgExact.h"
+#include "Core.CSG/CsgExactFilter.h"
+#include "Core.CSG/CsgExpansion.h"
+#include "Core.CSG/CsgSolid.h"
 
 #include "TestExactReference.h"
 #include "TestGeometry.h"

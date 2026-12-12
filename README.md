@@ -23,8 +23,8 @@ Add this repository as a subdirectory in your rbfx/Urho3D build (or otherwise en
 
 ## Output
 
-- Produces a plugin target: `Plugin.CSG`
-- Produces a static library `Plugin.CSG.Editor` (the editor addon) if the target `EditorLibrary` is present. See "Editor addon".
+- Produces a plugin target: `Plugin.Core.CSG`
+- Produces a static library `Plugin.Core.CSG.Editor` (the editor addon) if the target `EditorLibrary` is present. See "Editor addon".
 
 ## Solid engine
 
@@ -132,8 +132,8 @@ The root writes the result to a `StaticModel` on the same node.
 ### Shape handles (protocol)
 
 A procedural brush offers handles. A handle is a point that the user drags in the viewport.
-The editor addon stays independent of the shape types. It uses three events and does not link Plugin.CSG.
-The header `Source/Urho3D/CSG/CsgShapeProtocol.h` has the events and the keys. It needs only the Urho3D core types.
+The editor addon stays independent of the shape types. It uses three events and does not link Plugin.Core.CSG.
+The header `Plugins/Core.CSG/CsgShapeProtocol.h` has the events and the keys. It needs only the Urho3D core types.
 The addon sends an event with `component->SendEvent(...)`. The brush answers on itself and writes the result into the event data.
 A bad id or a bad delta gives no log message. The answer is `P_ACCEPTED` false.
 
@@ -212,7 +212,7 @@ A subtract brush has no surface of its own, but the faces that it cuts point bac
   The table belongs to the applied result. A queued or dropped result does not change it.
 - The brush fingerprint compares the node ID. A new brush node with the same model and transform folds again.
 
-The header `Source/Urho3D/CSG/CsgRootProtocol.h` has the event. It needs only the Urho3D core types.
+The header `Plugins/Core.CSG/CsgRootProtocol.h` has the event. It needs only the Urho3D core types.
 The addon sends it with `root->SendEvent(...)`. The root answers on itself, also when it is disabled.
 
 - `E_CSGROOTPICK`. In: `P_ORIGIN` (Vector3, world), `P_DIRECTION` (Vector3, world, any length)
@@ -259,14 +259,14 @@ A change of a UV attribute folds again from that brush, as a change of the opera
 
 ## Editor addon
 
-`Plugin.CSG.Editor` adds CSG tools to the scene view of the editor. It does not link `Plugin.CSG`. It finds the CSG types by name at run time.
+`Plugin.Core.CSG.Editor` adds CSG tools to the scene view of the editor. It does not link `Plugin.Core.CSG`. It finds the CSG types by name at run time.
 
 ### Setup
 
-1. Link `Plugin.CSG.Editor` to the custom editor executable.
-2. In `Setup()`, call `editorPluginManager_->AddPlugin("RbfxCsg.EditorAddon", &RbfxCsg_EditorAddon);` before `EditorApplication::Setup()`.
-3. Include `Urho3D/CSGEditor/CsgEditorAddon.h`.
-4. Add `Plugin.CSG` to the loaded plugins of the project (`Project.json`, `PluginManager.LoadedPlugins`).
+1. Link `Plugin.Core.CSG.Editor` to the custom editor executable.
+2. In `Setup()`, call `editorPluginManager_->AddPlugin("Core.CSG.EditorAddon", &Core_CSG_EditorAddon);` before `EditorApplication::Setup()`.
+3. Include `Core.CSG.Editor/CsgEditorAddon.h`.
+4. Add `Plugin.Core.CSG` to the loaded plugins of the project (`Project.json`, `PluginManager.LoadedPlugins`).
 
 If the type `CsgRoot` is not registered, the addon does nothing and hides its toolbar.
 
@@ -320,7 +320,7 @@ The toolbar combo in front of the "add" buttons selects the shape of a new brush
 
 The editor settings (`ui.ini`) keep the choice as `CsgEditor.BrushPreset`. A saved name `Box` from an older version now selects the procedural box. An unknown name keeps the current preset. The combo hides a procedural preset if its type is not registered.
 
-Tests.CSG builds a root with one union brush for each preset model. Each build succeeds and gives a closed and valid mesh with a positive volume. If a model file is missing, the test shows a warning and skips the model. To make a missing model a failure, set the CMake option `RBFX_CSG_REQUIRE_CORE_DATA=ON` or the environment variable `CSG_REQUIRE_CORE_DATA=1`.
+Tests.CSG builds a root with one union brush for each preset model. Each build succeeds and gives a closed and valid mesh with a positive volume. If a model file is missing, the test shows a warning and skips the model. To make a missing model a failure, set the CMake option `CSG_REQUIRE_CORE_DATA=ON` or the environment variable `CSG_REQUIRE_CORE_DATA=1`.
 
 ### Procedural box
 
@@ -605,7 +605,7 @@ A shape has many handles. A mode shows only one group of them. The brush declare
 
 The editor has no test harness for addons. Do these checks by hand:
 
-1. Start the editor with the project. The log shows "CSG editor addon is registered" and "Added dynamic plugin 'Plugin.CSG'".
+1. Start the editor with the project. The log shows "CSG editor addon is registered" and "Added dynamic plugin 'Plugin.Core.CSG'".
 2. Open a scene. Make sure that the toolbar shows two "add" buttons and three operation buttons.
 3. Clear the selection. Put the cursor on the floor and push B. A node "CSG" with one child "Brush" appears at the cursor. The brush is selected.
 4. Push Shift+B. A second brush appears under the same root. The box cuts the first box.
@@ -623,7 +623,7 @@ The editor has no test harness for addons. Do these checks by hand:
 16. Select a node without CSG. Drop a model. The editor adds a plain node with the model, as before.
 17. Select the root. Drop a material or a prefab. The stock behavior applies.
 18. Select a root with the scale (72, 1, 82). Push B. The new brush has about the size of the box model, not 72 units.
-19. Remove `Plugin.CSG` from the loaded plugins. Make sure that the toolbar buttons are not visible and that B does nothing.
+19. Remove `Plugin.Core.CSG` from the loaded plugins. Make sure that the toolbar buttons are not visible and that B does nothing.
 20. Select "Sphere.mdl" in the preset combo. Push B. The new brush is a sphere. Restart the editor. The combo shows "Sphere.mdl".
 21. Select a brush of a root with two brushes. The info tooltip shows the root name, the build status and the stats. The hierarchy shows two brushes. The union brush has a green mark and a green wireframe. The subtract brush has red. Each wireframe has one color layer, not two.
 22. Push [ on the second brush. It moves to line 0 and the build status changes. Push Ctrl+Z. The old order comes back and the root rebuilds. Push Ctrl+Y. The move comes back.
@@ -739,7 +739,7 @@ SRC_PATH=/path/to/rbfx-src
 
 cmake --preset $BUILD_PRESET -DCMAKE_INSTALL_PREFIX=$SRC_PATH
 cmake --build --preset $BUILD_PRESET-debug
-yes | cp cmake-build/$BUILD_PRESET/bin/Debug/libPlugin.CSG.so $SRC_PATH/cmake-build/$BUILD_PRESET/bin/Debug/
+yes | cp cmake-build/$BUILD_PRESET/bin/Debug/libPlugin.Core.CSG.so $SRC_PATH/cmake-build/$BUILD_PRESET/bin/Debug/
 yes | cp -r SampleData/* $SRC_PATH/bin/Data/
 pushd $SRC_PATH/cmake-build/$BUILD_PRESET/bin/Debug
 ./Editor $SRC_PATH/bin
